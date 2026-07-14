@@ -55,6 +55,12 @@ export interface Feedback {
   strengths: string[];
   /** Concrete language corrections drawn from the answer. */
   corrections: Correction[];
+  /**
+   * The learner's OWN answer, lightly polished: same content, style and
+   * structure, with only grammar mistakes fixed and the language raised to a
+   * solid YKI level 4. No new ideas, no change of voice.
+   */
+  polishedText: string;
   /** A model answer at keskitaso level the learner can learn from. */
   improvedAnswer: string;
   /** A few actionable tips for next time. */

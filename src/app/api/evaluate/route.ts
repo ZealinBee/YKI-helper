@@ -38,20 +38,31 @@ const FEEDBACK_SCHEMA = {
     },
     corrections: {
       type: "array",
-      description: "Konkreettiset kielivirheet ja niiden korjaukset.",
+      description:
+        "Konkreettiset korjaukset. Korjaa sekä kielioppivirheet että väärät tai epäluontevat sanavalinnat. Jos opiskelija käyttää väärää sanaa tai sana ei sovi asiayhteyteen, ehdota parempi ja luontevampi sana.",
       items: {
         type: "object",
         properties: {
           original: { type: "string", description: "Mitä opiskelija sanoi." },
-          corrected: { type: "string", description: "Luonteva korjattu muoto." },
+          corrected: {
+            type: "string",
+            description:
+              "Luonteva korjattu muoto. Korjaa tarvittaessa myös sanavalinta, ei pelkkää kielioppia.",
+          },
           explanation: {
             type: "string",
-            description: "Lyhyt selitys selkeällä suomella.",
+            description:
+              "Lyhyt selitys selkeällä suomella. Jos kyse on sanavalinnasta, kerro miksi ehdotettu sana on parempi.",
           },
         },
         required: ["original", "corrected", "explanation"],
         additionalProperties: false,
       },
+    },
+    polishedText: {
+      type: "string",
+      description:
+        "Opiskelijan OMA vastaus viimeisteltynä. Säilytä opiskelijan oma sisältö, tyyli, sävy ja rakenne mahdollisimman tarkasti. Korjaa vain kielioppivirheet ja hio kieli sujuvaksi, hyväksi YKI-tason 4 vastaukseksi. Älä lisää uusia ajatuksia, älä poista opiskelijan omia ajatuksia äläkä muuta puhetyyliä. Kyseessä ei ole uusi malliesimerkki vaan opiskelijan oma teksti paranneltuna.",
     },
     improvedAnswer: {
       type: "string",
@@ -69,6 +80,7 @@ const FEEDBACK_SCHEMA = {
     "overall",
     "strengths",
     "corrections",
+    "polishedText",
     "improvedAnswer",
     "tips",
   ],
@@ -80,7 +92,8 @@ const SYSTEM_PROMPT = `Olet ystävällinen ja kannustava YKI-tutkinnon (Yleinen 
 - Vastaa aina suomeksi, selkeällä ja kannustavalla kielellä.
 - Arvioi taso YKI-asteikolla 1–6. Keskitaso on 3–4.
 - Opiskelijan vastaus on muunnettu puheesta tekstiksi, joten älä arvostele välimerkkejä, isoja kirjaimia tai selviä puheentunnistuksen virheitä. Keskity kielioppiin, sanastoon, sujuvuuteen ja siihen, vastaako puhe tehtävänantoon.
-- Poimi korjaukset suoraan opiskelijan omasta vastauksesta. Selitä korjaukset lyhyesti ja ymmärrettävästi.
+- Poimi korjaukset suoraan opiskelijan omasta vastauksesta. Korjaa sekä kielioppivirheet että väärät tai epäluontevat sanavalinnat: jos opiskelija käyttää väärää tai asiayhteyteen sopimatonta sanaa, ehdota luontevampi sana ja selitä lyhyesti, miksi se on parempi.
+- Anna kentässä polishedText opiskelijan OMA vastaus viimeisteltynä: säilytä sama sisältö, tyyli, sävy ja rakenne, mutta korjaa kielioppivirheet ja hio kieli sujuvaksi, hyväksi YKI-tason 4 vastaukseksi. Älä muuta tekstiä paljon — älä lisää uusia ajatuksia äläkä muuta puhetyyliä, vaan paranna vain kieltä. Tämä ei ole uusi mallivastaus vaan opiskelijan oma teksti korjattuna.
 - Anna malliesimerkki, joka on keskitasoa (B1–B2) — ei liian vaikea. Sen tulee vastata samaan tehtävänantoon.
 - Ole rehellinen mutta rohkaiseva. Jos vastaus on hyvin lyhyt tai ei liity aiheeseen, sano se ystävällisesti ja neuvo, miten sitä voi laajentaa.
 - Kutsu aina työkalua anna_palaute ja anna palaute sen kautta.`;
@@ -164,6 +177,7 @@ function normalizeFeedback(input: unknown): Record<string, unknown> {
     strengths: toArray<string>(raw.strengths),
     corrections: toArray<Record<string, unknown>>(raw.corrections),
     tips: toArray<string>(raw.tips),
+    polishedText: typeof raw.polishedText === "string" ? raw.polishedText : "",
     improvedAnswer: typeof raw.improvedAnswer === "string" ? raw.improvedAnswer : "",
   };
 }
