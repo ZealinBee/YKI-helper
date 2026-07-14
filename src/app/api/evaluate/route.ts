@@ -1,0 +1,169 @@
+// Evaluates a learner's spoken answer to a YKI keskitaso speaking task. Claude
+// acts as a friendly YKI examiner: it estimates the proficiency level, points
+// out strengths, corrects concrete language errors, and offers a model answer.
+// The API key stays server-side.
+//
+// Structured output is forced via a single tool call — Claude must call
+// `anna_palaute` with input matching FEEDBACK_SCHEMA, so the handler gets a
+// validated object back instead of having to parse free-form text.
+
+import Anthropic from "@anthropic-ai/sdk";
+
+interface TaskInfo {
+  category: string;
+  title: string;
+  prompt: string;
+}
+
+const FEEDBACK_SCHEMA = {
+  type: "object" as const,
+  properties: {
+    level: {
+      type: "integer",
+      enum: [1, 2, 3, 4, 5, 6],
+      description: "YKI-taitotaso 1–6. Keskitaso on 3–4.",
+    },
+    levelLabel: {
+      type: "string",
+      description: 'Lyhyt kuvaus tasosta, esim. "Keskitaso (taso 3)".',
+    },
+    overall: {
+      type: "string",
+      description: "Kannustava yhteenveto suorituksesta, 2–3 lausetta.",
+    },
+    strengths: {
+      type: "array",
+      items: { type: "string" },
+      description: "Asiat, jotka opiskelija teki hyvin.",
+    },
+    corrections: {
+      type: "array",
+      description: "Konkreettiset kielivirheet ja niiden korjaukset.",
+      items: {
+        type: "object",
+        properties: {
+          original: { type: "string", description: "Mitä opiskelija sanoi." },
+          corrected: { type: "string", description: "Luonteva korjattu muoto." },
+          explanation: {
+            type: "string",
+            description: "Lyhyt selitys selkeällä suomella.",
+          },
+        },
+        required: ["original", "corrected", "explanation"],
+        additionalProperties: false,
+      },
+    },
+    improvedAnswer: {
+      type: "string",
+      description: "Malliesimerkki hyvästä keskitason vastauksesta.",
+    },
+    tips: {
+      type: "array",
+      items: { type: "string" },
+      description: "Muutama vinkki seuraavaa kertaa varten.",
+    },
+  },
+  required: [
+    "level",
+    "levelLabel",
+    "overall",
+    "strengths",
+    "corrections",
+    "improvedAnswer",
+    "tips",
+  ],
+  additionalProperties: false,
+};
+
+const SYSTEM_PROMPT = `Olet ystävällinen ja kannustava YKI-tutkinnon (Yleinen kielitutkinto) puhumisen arvioija. Arvioit opiskelijan puhesuorituksen keskitason (taitotasot 3–4, B1–B2) mittapuulla.
+
+- Vastaa aina suomeksi, selkeällä ja kannustavalla kielellä.
+- Arvioi taso YKI-asteikolla 1–6. Keskitaso on 3–4.
+- Opiskelijan vastaus on muunnettu puheesta tekstiksi, joten älä arvostele välimerkkejä, isoja kirjaimia tai selviä puheentunnistuksen virheitä. Keskity kielioppiin, sanastoon, sujuvuuteen ja siihen, vastaako puhe tehtävänantoon.
+- Poimi korjaukset suoraan opiskelijan omasta vastauksesta. Selitä korjaukset lyhyesti ja ymmärrettävästi.
+- Anna malliesimerkki, joka on keskitasoa (B1–B2) — ei liian vaikea. Sen tulee vastata samaan tehtävänantoon.
+- Ole rehellinen mutta rohkaiseva. Jos vastaus on hyvin lyhyt tai ei liity aiheeseen, sano se ystävällisesti ja neuvo, miten sitä voi laajentaa.
+- Kutsu aina työkalua anna_palaute ja anna palaute sen kautta.`;
+
+export async function POST(request: Request) {
+  if (!process.env.ANTHROPIC_API_KEY) {
+    return Response.json(
+      { error: "ANTHROPIC_API_KEY is not configured." },
+      { status: 500 },
+    );
+  }
+
+  const { task, transcript } = (await request.json()) as {
+    task: TaskInfo;
+    transcript: string;
+  };
+
+  if (!transcript || !transcript.trim()) {
+    return Response.json({ error: "Missing 'transcript'." }, { status: 400 });
+  }
+
+  const client = new Anthropic();
+
+  const response = await client.messages.create({
+    model: "claude-haiku-4-5",
+    // The feedback JSON (strengths, per-error corrections, a model answer, tips)
+    // can get long in Finnish; keep headroom so improvedAnswer/tips near the end
+    // of the tool call aren't cut off mid-generation.
+    max_tokens: 4096,
+    system: SYSTEM_PROMPT,
+    tools: [
+      {
+        name: "anna_palaute",
+        description:
+          "Anna opiskelijalle jäsennelty arvio ja palaute puhesuorituksesta.",
+        input_schema: FEEDBACK_SCHEMA,
+      },
+    ],
+    tool_choice: { type: "tool", name: "anna_palaute" },
+    messages: [
+      {
+        role: "user",
+        content: `Tehtävätyyppi: ${task.category}
+Tehtävän aihe: ${task.title}
+
+Tehtävänanto:
+${task.prompt}
+
+Opiskelijan vastaus (puheesta tekstiksi):
+"${transcript}"
+
+Arvioi vastaus ja anna palaute.`,
+      },
+    ],
+  });
+
+  const block = response.content.find((b) => b.type === "tool_use");
+  if (!block || block.type !== "tool_use") {
+    return Response.json(
+      { error: "Evaluation failed: no structured feedback returned." },
+      { status: 502 },
+    );
+  }
+
+  return Response.json({ feedback: normalizeFeedback(block.input) });
+}
+
+// The tool schema asks for arrays, but the model occasionally returns a single
+// string (or omits a field) for list-shaped properties. Coerce those into the
+// arrays the UI expects so a rendering `.map` never blows up.
+function toArray<T>(value: unknown): T[] {
+  if (Array.isArray(value)) return value as T[];
+  if (value === undefined || value === null) return [];
+  return [value as T];
+}
+
+function normalizeFeedback(input: unknown): Record<string, unknown> {
+  const raw = (input ?? {}) as Record<string, unknown>;
+  return {
+    ...raw,
+    strengths: toArray<string>(raw.strengths),
+    corrections: toArray<Record<string, unknown>>(raw.corrections),
+    tips: toArray<string>(raw.tips),
+    improvedAnswer: typeof raw.improvedAnswer === "string" ? raw.improvedAnswer : "",
+  };
+}

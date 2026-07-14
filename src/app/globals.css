@@ -1,26 +1,152 @@
 @import "tailwindcss";
 
+/* YKI Helper design system — warm-neutral, liquid-glass, light-first.
+   See docs/design-system.md. Tokens are registered with Tailwind via @theme so
+   utilities like bg-bg, text-ink-900, border-line, rounded-lg are generated. */
+@theme {
+  /* neutrals */
+  --color-bg: #f7f4ef;
+  --color-bg-subtle: #efebe3;
+  --color-surface: #fdfbf7;
+  --color-ink-900: #211f1b;
+  --color-ink-700: #4a463f;
+  --color-ink-500: #7a756b;
+  --color-ink-300: #b7b1a6;
+  --color-line: #e4ded4;
+
+  /* accent (warm) */
+  --color-accent: #e07a4b;
+  --color-accent-hover: #c9673b;
+  --color-accent-soft: #f6e3d6;
+  --color-accent-ink: #7a3717;
+
+  /* semantic */
+  --color-success: #4e8d6e;
+  --color-success-soft: #ddece3;
+  --color-warning: #c99a3b;
+  --color-danger: #c1553f;
+  --color-danger-soft: #f1dad3;
+
+  /* radius */
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-xl: 32px;
+
+  /* type */
+  --font-sans: var(--font-geist-sans), "Inter", system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+  /* glass (composited rgba — kept out of @theme) */
+  --glass-fill: rgba(253, 251, 247, 0.55);
+  --glass-fill-strong: rgba(253, 251, 247, 0.72);
+  --glass-stroke: rgba(255, 255, 255, 0.6);
+  --glass-shadow: rgba(60, 50, 38, 0.12);
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  /* motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 120ms;
+  --dur-base: 220ms;
+  --dur-slow: 320ms;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--color-bg);
+  /* Faint warm wash so glass surfaces have something to refract. */
+  background-image:
+    radial-gradient(
+      1200px 600px at 12% -10%,
+      rgba(224, 122, 75, 0.1),
+      transparent 60%
+    ),
+    radial-gradient(
+      900px 520px at 112% 8%,
+      rgba(201, 154, 59, 0.09),
+      transparent 55%
+    );
+  background-attachment: fixed;
+  color: var(--color-ink-900);
+  font-family: var(--font-sans);
+}
+
+/* Liquid-glass surface: translucent warm fill + blur + light-catching edge +
+   soft warm shadow. Full-width bars keep their side borders off-screen, so no
+   radius is baked in — add rounded-* where a panel needs it. */
+.glass {
+  background: var(--glass-fill);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border: 1px solid var(--glass-stroke);
+  box-shadow:
+    0 1px 0 0 rgba(255, 255, 255, 0.55) inset,
+    0 8px 24px -8px var(--glass-shadow),
+    0 2px 6px -2px var(--glass-shadow);
+}
+
+.glass-strong {
+  background: var(--glass-fill-strong);
+  backdrop-filter: blur(28px) saturate(140%);
+  -webkit-backdrop-filter: blur(28px) saturate(140%);
+  border: 1px solid var(--glass-stroke);
+  box-shadow:
+    0 1px 0 0 rgba(255, 255, 255, 0.55) inset,
+    0 10px 30px -10px var(--glass-shadow),
+    0 2px 6px -2px var(--glass-shadow);
+}
+
+/* Coral-tinted glass — the user's own message bubbles. A soft peach frost with
+   dark warm-brown text (accent-ink) so it stays clearly legible. */
+.glass-accent {
+  background: rgba(224, 122, 75, 0.34);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  box-shadow:
+    0 1px 0 0 rgba(255, 255, 255, 0.5) inset,
+    0 8px 24px -8px var(--glass-shadow),
+    0 2px 6px -2px var(--glass-shadow);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-accent {
+    background: var(--color-accent-soft);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass-accent {
+    background: var(--color-accent-soft);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* Fallback: no backdrop-filter support → near-solid surface. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass,
+  .glass-strong {
+    background: color-mix(in srgb, var(--color-surface) 96%, transparent);
+  }
+}
+
+/* Respect users who reduce transparency / motion. */
+@media (prefers-reduced-transparency: reduce) {
+  .glass,
+  .glass-strong {
+    background: var(--color-surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
