@@ -39,7 +39,7 @@ const FEEDBACK_SCHEMA = {
     corrections: {
       type: "array",
       description:
-        "Konkreettiset korjaukset. Korjaa sekä kielioppivirheet että väärät tai epäluontevat sanavalinnat. Jos opiskelija käyttää väärää sanaa tai sana ei sovi asiayhteyteen, ehdota parempi ja luontevampi sana.",
+        "Konkreettiset korjaukset. Korjaa sekä kielioppivirheet että väärät tai epäluontevat sanavalinnat. Jos opiskelija käyttää väärää sanaa tai sana ei sovi asiayhteyteen, ehdota parempi ja luontevampi sana. ÄLÄ korjaa puhekieltä kirjakieleksi: puhekieliset muodot (esim. mä, sä, me mennään, tosi kiva) ovat täysin hyväksyttäviä puhesuorituksessa eivätkä ole virheitä.",
       items: {
         type: "object",
         properties: {
@@ -62,7 +62,7 @@ const FEEDBACK_SCHEMA = {
     polishedText: {
       type: "string",
       description:
-        "Opiskelijan OMA vastaus viimeisteltynä. Säilytä opiskelijan oma sisältö, tyyli, sävy ja rakenne mahdollisimman tarkasti. Korjaa vain kielioppivirheet ja hio kieli sujuvaksi, hyväksi YKI-tason 4 vastaukseksi. Älä lisää uusia ajatuksia, älä poista opiskelijan omia ajatuksia äläkä muuta puhetyyliä. Kyseessä ei ole uusi malliesimerkki vaan opiskelijan oma teksti paranneltuna.",
+        "Opiskelijan OMA vastaus viimeisteltynä. Säilytä opiskelijan oma sisältö, tyyli, sävy ja rakenne mahdollisimman tarkasti. Korjaa vain kielioppivirheet ja hio kieli sujuvaksi, hyväksi YKI-tason 4 vastaukseksi. Älä lisää uusia ajatuksia, älä poista opiskelijan omia ajatuksia äläkä muuta puhetyyliä. Säilytä opiskelijan puhekieliset muodot (esim. mä, sä, me mennään) — älä muuta niitä kirjakieleksi. Kyseessä ei ole uusi malliesimerkki vaan opiskelijan oma teksti paranneltuna.",
     },
     improvedAnswer: {
       type: "string",
@@ -93,7 +93,8 @@ const SYSTEM_PROMPT = `Olet ystävällinen ja kannustava YKI-tutkinnon (Yleinen 
 - Arvioi taso YKI-asteikolla 1–6. Keskitaso on 3–4.
 - Opiskelijan vastaus on muunnettu puheesta tekstiksi, joten älä arvostele välimerkkejä, isoja kirjaimia tai selviä puheentunnistuksen virheitä. Keskity kielioppiin, sanastoon, sujuvuuteen ja siihen, vastaako puhe tehtävänantoon.
 - Poimi korjaukset suoraan opiskelijan omasta vastauksesta. Korjaa sekä kielioppivirheet että väärät tai epäluontevat sanavalinnat: jos opiskelija käyttää väärää tai asiayhteyteen sopimatonta sanaa, ehdota luontevampi sana ja selitä lyhyesti, miksi se on parempi.
-- Anna kentässä polishedText opiskelijan OMA vastaus viimeisteltynä: säilytä sama sisältö, tyyli, sävy ja rakenne, mutta korjaa kielioppivirheet ja hio kieli sujuvaksi, hyväksi YKI-tason 4 vastaukseksi. Älä muuta tekstiä paljon — älä lisää uusia ajatuksia äläkä muuta puhetyyliä, vaan paranna vain kieltä. Tämä ei ole uusi mallivastaus vaan opiskelijan oma teksti korjattuna.
+- TÄRKEÄÄ: Kyseessä on puhesuoritus, joten puhekieli on täysin hyväksyttävää. ÄLÄ korjaa puhekielisiä muotoja kirjakieleksi (esim. "mä" → "minä", "me mennään" → "me menemme", "sit" → "sitten", "tosi" → "todella"). Korjaa vain oikeita virheitä: kielioppivirheet, jotka eivät kuulu puhekieleenkään, sekä väärät sanavalinnat.
+- Anna kentässä polishedText opiskelijan OMA vastaus viimeisteltynä: säilytä sama sisältö, tyyli, sävy ja rakenne, mutta korjaa kielioppivirheet ja hio kieli sujuvaksi, hyväksi YKI-tason 4 vastaukseksi. Älä muuta tekstiä paljon — älä lisää uusia ajatuksia äläkä muuta puhetyyliä, vaan paranna vain kieltä. Säilytä puhekieliset muodot sellaisenaan. Tämä ei ole uusi mallivastaus vaan opiskelijan oma teksti korjattuna.
 - Anna malliesimerkki, joka on keskitasoa (B1–B2) — ei liian vaikea. Sen tulee vastata samaan tehtävänantoon.
 - Ole rehellinen mutta rohkaiseva. Jos vastaus on hyvin lyhyt tai ei liity aiheeseen, sano se ystävällisesti ja neuvo, miten sitä voi laajentaa.
 - Kutsu aina työkalua anna_palaute ja anna palaute sen kautta.`;
