@@ -467,6 +467,705 @@ export const SPEAKING_TASKS: SpeakingTask[] = [
     prepSeconds: 60,
     speakSeconds: 120,
   },
+  {
+    id: "mielipide-kaupunki-maaseutu",
+    category: "mielipide",
+    title: "Kaupunki vai maaseutu",
+    prompt:
+      "Kerro mielipiteesi asumisesta. Onko parempi asua kaupungissa vai maaseudulla? Perustele.",
+    hints: [
+      "Missä itse asut ja miksi?",
+      "Mitä hyvää kaupungissa asumisessa on?",
+      "Mitä hyvää maaseudulla asumisessa on?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-oma-asunto",
+    category: "mielipide",
+    title: "Oma asunto vai vuokra-asunto",
+    prompt:
+      "Kerro mielipiteesi: kannattaako asunto ostaa, vai onko parempi asua vuokralla? Perustele.",
+    hints: [
+      "Mitä hyötyä omasta asunnosta on?",
+      "Mitä hyvää vuokralla asumisessa on?",
+      "Kumman itse valitsisit ja miksi?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-lemmikit-kerrostalossa",
+    category: "mielipide",
+    title: "Lemmikit kerrostalossa",
+    prompt:
+      "Kerro mielipiteesi: saako kerrostalossa pitää lemmikkieläimiä? Perustele.",
+    hints: [
+      "Mitä hyvää lemmikeistä on?",
+      "Millaisia ongelmia niistä voi tulla naapureille?",
+      "Millaisia sääntöjä taloyhtiössä pitäisi olla?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-naapurit",
+    category: "mielipide",
+    title: "Naapurit",
+    prompt:
+      "Kerro mielipiteesi naapureista. Onko tärkeää tuntea omat naapurit? Perustele.",
+    hints: [
+      "Tunnetko itse naapureitasi?",
+      "Mitä hyötyä hyvistä naapurisuhteista on?",
+      "Miten naapureihin voi tutustua?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-kotityot",
+    category: "mielipide",
+    title: "Kotityöt perheessä",
+    prompt:
+      "Kerro mielipiteesi kotitöistä. Miten kotityöt pitäisi jakaa perheessä?",
+    hints: [
+      "Kuka teidän kodissanne tekee kotityöt?",
+      "Pitäisikö lasten osallistua kotitöihin?",
+      "Mitkä kotityöt ovat mielestäsi ikävimpiä?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-taskuraha",
+    category: "mielipide",
+    title: "Lasten taskuraha",
+    prompt:
+      "Kerro mielipiteesi: pitäisikö lasten saada taskurahaa? Pitäisikö heidän tehdä kotitöitä rahaa vastaan? Perustele.",
+    hints: [
+      "Minkä ikäisenä lapsi voi saada omaa rahaa?",
+      "Mitä lapsi oppii omasta rahasta?",
+      "Mikä olisi sopiva summa?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-lasten-pelaaminen",
+    category: "mielipide",
+    title: "Lapset ja pelit",
+    prompt:
+      "Kerro mielipiteesi: pelaavatko lapset nykyään liikaa tietokone- ja puhelinpelejä? Perustele.",
+    hints: [
+      "Mitä hyötyä peleistä voi olla?",
+      "Mitä haittaa liiasta pelaamisesta on?",
+      "Pitäisikö vanhempien rajoittaa peliaikaa?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-ikaantyneiden-hoito",
+    category: "mielipide",
+    title: "Ikääntyneiden hoito",
+    prompt:
+      "Kerro mielipiteesi ikääntyneiden hoidosta. Kenen pitäisi huolehtia vanhoista ihmisistä: perheen vai yhteiskunnan? Perustele.",
+    hints: [
+      "Miten vanhuksista huolehditaan kotimaassasi?",
+      "Mitä hyvää ja huonoa hoivakodeissa on?",
+      "Miten perhe voi auttaa?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-vanhempainvapaa",
+    category: "mielipide",
+    title: "Isät ja vanhempainvapaa",
+    prompt:
+      "Kerro mielipiteesi: pitäisikö isien jäädä kotiin hoitamaan vauvaa yhtä pitkäksi aikaa kuin äitien? Perustele.",
+    hints: [
+      "Miksi isän ja lapsen yhteinen aika on tärkeää?",
+      "Miten vanhempainvapaa vaikuttaa työhön?",
+      "Miten asia on kotimaassasi?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-paivakoti",
+    category: "mielipide",
+    title: "Päiväkoti vai kotihoito",
+    prompt:
+      "Kerro mielipiteesi: onko pienelle lapselle parempi olla päiväkodissa vai kotona vanhemman kanssa? Perustele.",
+    hints: [
+      "Mitä lapsi oppii päiväkodissa?",
+      "Mitä hyvää kotihoidossa on?",
+      "Minkä ikäisenä lapsi voi mennä päiväkotiin?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-laksyt",
+    category: "mielipide",
+    title: "Läksyt",
+    prompt:
+      "Kerro mielipiteesi läksyistä. Pitäisikö koululaisilla olla läksyjä joka päivä? Perustele.",
+    hints: [
+      "Mitä hyötyä läksyistä on?",
+      "Onko lapsilla liian vähän vapaa-aikaa?",
+      "Pitäisikö vanhempien auttaa läksyissä?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-ilmainen-koulutus",
+    category: "mielipide",
+    title: "Ilmainen koulutus",
+    prompt:
+      "Kerro mielipiteesi: pitäisikö yliopisto-opiskelun olla ilmaista kaikille, myös ulkomaalaisille opiskelijoille? Perustele.",
+    hints: [
+      "Miksi koulutus on tärkeää yhteiskunnalle?",
+      "Kuka maksaa ilmaisen koulutuksen?",
+      "Miten asia on kotimaassasi?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-aikuisopiskelu",
+    category: "mielipide",
+    title: "Opiskelu aikuisena",
+    prompt:
+      "Kerro mielipiteesi: kannattaako aikuisena aloittaa uudet opinnot tai vaihtaa alaa? Perustele.",
+    hints: [
+      "Miksi aikuiset haluavat opiskella?",
+      "Mitä vaikeuksia aikuisopiskelijalla voi olla?",
+      "Onko koskaan liian myöhäistä opiskella?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-ruotsi-koulussa",
+    category: "mielipide",
+    title: "Ruotsin kieli koulussa",
+    prompt:
+      "Kerro mielipiteesi: pitäisikö kaikkien suomalaisten koululaisten opiskella ruotsia? Perustele.",
+    hints: [
+      "Mitä hyötyä ruotsin kielestä on Suomessa?",
+      "Pitäisikö oppilaiden saada valita itse, mitä kieliä he opiskelevat?",
+      "Mitkä kielet ovat mielestäsi tärkeimpiä?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-kielen-oppiminen",
+    category: "mielipide",
+    title: "Miten kieltä opitaan",
+    prompt:
+      "Kerro mielipiteesi: opitaanko uusi kieli paremmin kurssilla vai arjessa ihmisten kanssa puhumalla? Perustele.",
+    hints: [
+      "Miten itse olet oppinut suomea?",
+      "Mitä hyötyä kurssista on?",
+      "Miten arjessa voi harjoitella kieltä?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-suomi-tyoelamassa",
+    category: "mielipide",
+    title: "Suomen kieli työelämässä",
+    prompt:
+      "Kerro mielipiteesi: pitääkö Suomessa osata suomea, jotta voi saada töitä? Perustele.",
+    hints: [
+      "Millaisissa töissä suomen kieltä tarvitaan?",
+      "Voiko Suomessa pärjätä englannilla?",
+      "Miten työpaikat voisivat auttaa kielen oppimisessa?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-kansalaisuus-kielitaito",
+    category: "mielipide",
+    title: "Kielitaito ja kansalaisuus",
+    prompt:
+      "Kerro mielipiteesi: onko oikein, että Suomen kansalaisuuden saamiseksi täytyy osata suomea tai ruotsia? Perustele.",
+    hints: [
+      "Miksi kielitaitoa vaaditaan?",
+      "Onko vaatimus joillekin ihmisille liian vaikea?",
+      "Mitä muuta kansalaisuuteen pitäisi vaatia?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-kotoutuminen",
+    category: "mielipide",
+    title: "Kotoutuminen uuteen maahan",
+    prompt:
+      "Kerro mielipiteesi kotoutumisesta. Mikä on tärkeintä, kun muuttaa asumaan uuteen maahan? Perustele.",
+    hints: [
+      "Kuinka tärkeää on oppia maan kieli?",
+      "Miten työ ja ystävät auttavat kotoutumisessa?",
+      "Mitä yhteiskunta voi tehdä maahanmuuttajien hyväksi?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-lyhyempi-tyoviikko",
+    category: "mielipide",
+    title: "Neljän päivän työviikko",
+    prompt:
+      "Kerro mielipiteesi: pitäisikö työviikon olla lyhyempi, esimerkiksi vain neljä päivää? Perustele.",
+    hints: [
+      "Mitä hyötyä lyhyemmästä työviikosta olisi työntekijälle?",
+      "Miten se vaikuttaisi työnantajaan?",
+      "Mitä tekisit ylimääräisellä vapaapäivällä?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-tyo-opiskelun-ohella",
+    category: "mielipide",
+    title: "Työ opiskelun ohella",
+    prompt:
+      "Kerro mielipiteesi: kannattaako opiskelijan käydä töissä opiskelun ohella? Perustele.",
+    hints: [
+      "Mitä hyötyä työkokemuksesta on?",
+      "Miten työ vaikuttaa opiskeluun?",
+      "Riittääkö opiskelijalla raha ilman työtä?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-palkka-vai-mielekas-tyo",
+    category: "mielipide",
+    title: "Palkka vai mielekäs työ",
+    prompt:
+      "Kerro mielipiteesi: onko työssä tärkeämpää hyvä palkka vai mielenkiintoinen työ? Perustele.",
+    hints: [
+      "Mikä on sinulle tärkeintä työssä?",
+      "Voiko huonopalkkainen työ olla hyvä työ?",
+      "Mitä muuta hyvään työpaikkaan kuuluu?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-elakeika",
+    category: "mielipide",
+    title: "Eläkeikä",
+    prompt:
+      "Kerro mielipiteesi eläkeiästä. Pitäisikö ihmisten jäädä eläkkeelle nykyistä aikaisemmin vai myöhemmin? Perustele.",
+    hints: [
+      "Minkä ikäisenä ihmiset jäävät eläkkeelle kotimaassasi?",
+      "Jaksavatko kaikki tehdä töitä pitkään?",
+      "Mitä eläkeläiset voivat tehdä vapaa-ajallaan?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-nuorten-kesatyot",
+    category: "mielipide",
+    title: "Nuorten kesätyöt",
+    prompt:
+      "Kerro mielipiteesi: pitäisikö kaikkien nuorten tehdä kesätöitä? Perustele.",
+    hints: [
+      "Mitä nuori oppii kesätyössä?",
+      "Onko nuorten helppo saada kesätöitä?",
+      "Pitäisikö kesällä mieluummin levätä?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-tupakointi",
+    category: "mielipide",
+    title: "Tupakointi",
+    prompt:
+      "Kerro mielipiteesi tupakoinnista. Pitäisikö tupakan myynti kieltää kokonaan? Perustele.",
+    hints: [
+      "Miten tupakointi vaikuttaa terveyteen?",
+      "Missä tupakointi pitäisi kieltää?",
+      "Auttaisiko kielto ihmisiä lopettamaan?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-alkoholi",
+    category: "mielipide",
+    title: "Alkoholin myynti",
+    prompt:
+      "Kerro mielipiteesi: pitäisikö kaikkia alkoholijuomia saada ostaa tavallisesta ruokakaupasta, vai pitäisikö vahvoja juomia myydä vain Alkossa? Perustele.",
+    hints: [
+      "Miten alkoholia myydään kotimaassasi?",
+      "Mitä hyötyä tiukoista säännöistä on?",
+      "Miten alkoholi vaikuttaa ihmisten terveyteen?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-uni",
+    category: "mielipide",
+    title: "Uni ja lepo",
+    prompt:
+      "Kerro mielipiteesi: nukkuvatko ihmiset nykyään liian vähän? Miksi uni on tärkeää?",
+    hints: [
+      "Kuinka paljon itse nukut?",
+      "Mikä häiritsee ihmisten unta?",
+      "Miten unta voisi parantaa?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-terveyspalvelut",
+    category: "mielipide",
+    title: "Julkinen vai yksityinen lääkäri",
+    prompt:
+      "Kerro mielipiteesi: onko parempi käyttää julkista terveyskeskusta vai yksityistä lääkäriasemaa? Perustele.",
+    hints: [
+      "Mitä hyvää julkisessa terveydenhuollossa on?",
+      "Miksi jotkut menevät yksityiselle lääkärille?",
+      "Pitäisikö kaikkien saada hoitoa yhtä nopeasti?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-kiire-ja-stressi",
+    category: "mielipide",
+    title: "Kiire ja stressi",
+    prompt:
+      "Kerro mielipiteesi: onko nykyihmisen elämä liian kiireistä? Miten stressiä voi vähentää?",
+    hints: [
+      "Mikä aiheuttaa ihmisille stressiä?",
+      "Miten itse rentoudut?",
+      "Mitä työpaikat voisivat tehdä asialle?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-ruoan-hinta",
+    category: "mielipide",
+    title: "Epäterveellisen ruoan hinta",
+    prompt:
+      "Kerro mielipiteesi: pitäisikö epäterveellisen ruoan, kuten makeisten ja limonadien, olla kalliimpaa kuin terveellisen ruoan? Perustele.",
+    hints: [
+      "Onko terveellinen ruoka Suomessa kallista?",
+      "Ostavatko ihmiset vähemmän, jos hinta nousee?",
+      "Kenen vastuulla ihmisten ruokavalio on?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-kouluruoka",
+    category: "mielipide",
+    title: "Ilmainen kouluruoka",
+    prompt:
+      "Kerro mielipiteesi: onko ilmainen kouluruoka hyvä asia? Perustele.",
+    hints: [
+      "Miksi kouluruoka on Suomessa ilmaista?",
+      "Mitä hyötyä siitä on lapsille ja perheille?",
+      "Miten kouluruokaa voisi parantaa?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-kotiruoka-ravintola",
+    category: "mielipide",
+    title: "Kotiruoka vai ravintola",
+    prompt:
+      "Kerro mielipiteesi: onko parempi laittaa ruokaa itse vai syödä ravintolassa ja tilata ruokaa kotiin? Perustele.",
+    hints: [
+      "Kuinka usein itse laitat ruokaa?",
+      "Mitä hyvää ruoan tilaamisessa on?",
+      "Miten vaihtoehdot eroavat hinnaltaan ja terveellisyydeltään?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-ruokahavikki",
+    category: "mielipide",
+    title: "Ruokahävikki",
+    prompt:
+      "Kerro mielipiteesi ruokahävikistä. Heitetäänkö ruokaa liikaa roskiin? Mitä asialle voisi tehdä?",
+    hints: [
+      "Heitätkö itse ruokaa pois?",
+      "Mitä kaupat ja ravintolat voisivat tehdä?",
+      "Miten ruokaa voi säästää kotona?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-luomu-lahiruoka",
+    category: "mielipide",
+    title: "Luomu- ja lähiruoka",
+    prompt:
+      "Kerro mielipiteesi: kannattaako ostaa luomu- tai lähiruokaa, vaikka se on kalliimpaa? Perustele.",
+    hints: [
+      "Mitä hyötyä luomuruoasta on?",
+      "Miksi lähiruoka on monelle tärkeää?",
+      "Ostatko itse luomu- tai lähiruokaa?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-oma-auto",
+    category: "mielipide",
+    title: "Oma auto",
+    prompt: "Kerro mielipiteesi: tarvitseeko nykyään omaa autoa? Perustele.",
+    hints: [
+      "Mihin autoa tarvitaan arjessa?",
+      "Mitä kuluja autosta on?",
+      "Voiko maaseudulla pärjätä ilman autoa?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-lentaminen",
+    category: "mielipide",
+    title: "Lentäminen ja ilmasto",
+    prompt:
+      "Kerro mielipiteesi: pitäisikö ihmisten lentää vähemmän ympäristön takia? Perustele.",
+    hints: [
+      "Kuinka usein itse lennät?",
+      "Millä muilla tavoilla voi matkustaa?",
+      "Pitäisikö lentolippujen olla kalliimpia?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-pyoraily",
+    category: "mielipide",
+    title: "Pyöräily kaupungissa",
+    prompt:
+      "Kerro mielipiteesi: pitäisikö kaupungeissa olla enemmän pyöräteitä ja vähemmän tilaa autoille? Perustele.",
+    hints: [
+      "Pyöräiletkö itse? Miksi tai miksi et?",
+      "Mitä hyötyä pyöräilystä on?",
+      "Onko pyöräily mahdollista myös talvella?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-kulutus",
+    category: "mielipide",
+    title: "Vaatteet ja kulutus",
+    prompt:
+      "Kerro mielipiteesi: ostavatko ihmiset nykyään liikaa vaatteita ja tavaraa? Onko parempi ostaa käytettyä vai uutta? Perustele.",
+    hints: [
+      "Kuinka usein itse ostat uusia vaatteita?",
+      "Mitä hyvää kirpputoreissa on?",
+      "Miten kulutus vaikuttaa ympäristöön?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-kertakayttomuovi",
+    category: "mielipide",
+    title: "Kertakäyttömuovi",
+    prompt:
+      "Kerro mielipiteesi: pitäisikö kertakäyttöiset muovituotteet, kuten muovipussit ja -mukit, kieltää? Perustele.",
+    hints: [
+      "Miksi muovi on ongelma ympäristölle?",
+      "Mitä niiden tilalla voisi käyttää?",
+      "Muuttaisiko kielto ihmisten tapoja?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-loma-kotimaassa",
+    category: "mielipide",
+    title: "Loma kotimaassa vai ulkomailla",
+    prompt:
+      "Kerro mielipiteesi: onko parempi viettää loma kotimaassa vai matkustaa ulkomaille? Perustele.",
+    hints: [
+      "Missä vietit edellisen lomasi?",
+      "Mitä nähtävää Suomessa on?",
+      "Mitä hyvää ulkomaanmatkoissa on?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-kateinen",
+    category: "mielipide",
+    title: "Käteinen raha",
+    prompt:
+      "Kerro mielipiteesi: tarvitaanko käteistä rahaa vielä, vai voiko kaiken maksaa kortilla tai puhelimella? Perustele.",
+    hints: [
+      "Miten itse maksat ostoksesi?",
+      "Kenelle käteinen on vielä tärkeää?",
+      "Mitä riskejä korttimaksuissa voi olla?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-saastaminen",
+    category: "mielipide",
+    title: "Säästäminen vai nauttiminen",
+    prompt:
+      "Kerro mielipiteesi: onko tärkeämpää säästää rahaa tulevaisuutta varten vai nauttia elämästä nyt? Perustele.",
+    hints: [
+      "Säästätkö itse rahaa? Mihin?",
+      "Mihin rahaa kannattaa käyttää?",
+      "Mitä tapahtuu, jos ei säästä ollenkaan?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-aukioloajat",
+    category: "mielipide",
+    title: "Kauppojen aukioloajat",
+    prompt:
+      "Kerro mielipiteesi: pitäisikö kauppojen olla auki joka päivä ja myöhään illalla? Perustele.",
+    hints: [
+      "Milloin itse käyt yleensä kaupassa?",
+      "Kenelle pitkistä aukioloajoista on hyötyä?",
+      "Miten ne vaikuttavat kaupan työntekijöihin?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-asiointi-verkossa",
+    category: "mielipide",
+    title: "Asiointi verkossa",
+    prompt:
+      "Kerro mielipiteesi: onko hyvä, että pankki- ja virastoasiat hoidetaan nykyään yhä useammin netissä? Perustele.",
+    hints: [
+      "Mitä asioita itse hoidat netissä?",
+      "Kenelle verkkoasiointi voi olla vaikeaa?",
+      "Pitäisikö palvelua saada aina myös kasvokkain?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-mainonta",
+    category: "mielipide",
+    title: "Mainonta",
+    prompt:
+      "Kerro mielipiteesi mainonnasta. Onko mainoksia nykyään liikaa? Vaikuttavatko ne sinuun?",
+    hints: [
+      "Missä näet eniten mainoksia?",
+      "Mitä hyötyä mainoksista voi olla?",
+      "Pitäisikö lapsille suunnattua mainontaa rajoittaa?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-uutiset",
+    category: "mielipide",
+    title: "Uutisten seuraaminen",
+    prompt:
+      "Kerro mielipiteesi: onko tärkeää seurata uutisia joka päivä? Perustele.",
+    hints: [
+      "Mistä itse saat uutiset?",
+      "Voiko kaikkiin uutisiin luottaa?",
+      "Voiko uutisia seurata liikaa?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-tekoaly",
+    category: "mielipide",
+    title: "Tekoäly arjessa",
+    prompt:
+      "Kerro mielipiteesi tekoälystä. Onko siitä enemmän hyötyä vai haittaa tavallisille ihmisille? Perustele.",
+    hints: [
+      "Käytätkö itse tekoälyä? Mihin?",
+      "Miten tekoäly voi helpottaa työtä tai opiskelua?",
+      "Mitä vaaroja tekoälyyn liittyy?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-kirjastot",
+    category: "mielipide",
+    title: "Kirjastot",
+    prompt:
+      "Kerro mielipiteesi kirjastoista. Tarvitaanko kirjastoja vielä, kun paljon tietoa löytyy netistä? Perustele.",
+    hints: [
+      "Käytkö itse kirjastossa? Mitä teet siellä?",
+      "Mitä muita palveluja kirjastoissa on kuin kirjoja?",
+      "Kenelle kirjastot ovat erityisen tärkeitä?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-lasten-harrastukset",
+    category: "mielipide",
+    title: "Lasten harrastukset",
+    prompt:
+      "Kerro mielipiteesi: pitäisikö jokaisella lapsella olla harrastus? Pitäisikö harrastusten olla ilmaisia? Perustele.",
+    hints: [
+      "Mitä lapsi oppii harrastuksessa?",
+      "Onko harrastaminen perheille liian kallista?",
+      "Voiko lapsella olla liikaa harrastuksia?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-vapaaehtoistyo",
+    category: "mielipide",
+    title: "Vapaaehtoistyö",
+    prompt:
+      "Kerro mielipiteesi vapaaehtoistyöstä. Kannattaako tehdä työtä ilman palkkaa muiden auttamiseksi? Perustele.",
+    hints: [
+      "Millaista vapaaehtoistyötä voi tehdä?",
+      "Mitä hyötyä siitä on tekijälle itselleen?",
+      "Oletko itse tehnyt vapaaehtoistyötä?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
+  {
+    id: "mielipide-suomen-talvi",
+    category: "mielipide",
+    title: "Suomen talvi",
+    prompt:
+      "Kerro mielipiteesi Suomen talvesta. Onko pitkä ja pimeä talvi raskas vai mukava aika? Perustele.",
+    hints: [
+      "Mitä talvella voi tehdä?",
+      "Miten pimeys vaikuttaa ihmisiin?",
+      "Miten talvesta voi nauttia?",
+    ],
+    prepSeconds: 60,
+    speakSeconds: 120,
+  },
 
   // --- Tilanne (quick reaction) ---
   {
