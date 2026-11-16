@@ -4,11 +4,17 @@
 // their spoken answer, and Claude (server-side) transcribes, corrects, and
 // evaluates it against the exam's keskitaso criteria.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import TabNav from "@/components/TabNav";
 import FeedbackView from "@/components/FeedbackView";
 import { saveRecording } from "@/lib/recordings";
+import {
+  getCompletedTasksState,
+  getServerCompletedTasksState,
+  setTaskDone,
+  subscribeCompletedTasks,
+} from "@/lib/completed-tasks";
 import {
   CATEGORY_DESCRIPTIONS,
   CATEGORY_LABELS,
@@ -54,6 +60,12 @@ export default function SpeakingPractice() {
   // back. Held in state to render, and mirrored in a ref so cleanup can revoke
   // it without re-subscribing effects.
   const [recordingUrl, setRecordingUrl] = useState<string | null>(null);
+  // Topics the learner has marked as done (persisted in localStorage).
+  const { done } = useSyncExternalStore(
+    subscribeCompletedTasks,
+    getCompletedTasksState,
+    getServerCompletedTasksState,
+  );
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -113,6 +125,10 @@ export default function SpeakingPractice() {
     );
     return () => clearInterval(id);
   }, [phase]);
+
+  function toggleDone(target: SpeakingTask) {
+    setTaskDone(target.id, !done[target.id]);
+  }
 
   function chooseTask(next: SpeakingTask) {
     setTask(next);
@@ -281,7 +297,13 @@ export default function SpeakingPractice() {
       </header>
 
       <main className="mx-auto w-full max-w-[880px] flex-1 px-6 pb-24 lg:max-w-none lg:px-12 2xl:max-w-[1760px]">
-        {phase === "select" && <TopicPicker onChoose={chooseTask} />}
+        {phase === "select" && (
+          <TopicPicker
+            done={done}
+            onChoose={chooseTask}
+            onToggleDone={toggleDone}
+          />
+        )}
 
         {task && phase !== "select" && (
           <PracticeView
@@ -299,6 +321,8 @@ export default function SpeakingPractice() {
             onStop={stopRecording}
             onRetry={() => chooseTask(task)}
             onBack={backToTopics}
+            isDone={Boolean(done[task.id])}
+            onToggleDone={() => toggleDone(task)}
           />
         )}
       </main>
@@ -306,10 +330,42 @@ export default function SpeakingPractice() {
   );
 }
 
+// Circle marker for the done state: an empty ring, or a filled success circle
+// with a check, so the state reads from shape as well as color.
+function DoneMark({ done }: { done: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        done
+          ? "border-success bg-success text-white"
+          : "border-ink-300 bg-surface text-transparent group-hover/done:border-success group-hover/done:text-success"
+      }`}
+    >
+      <svg
+        width="12"
+        height="12"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M20 6 9 17l-5-5" />
+      </svg>
+    </span>
+  );
+}
+
 function TopicPicker({
+  done,
   onChoose,
+  onToggleDone,
 }: {
+  done: Record<string, number>;
   onChoose: (task: SpeakingTask) => void;
+  onToggleDone: (task: SpeakingTask) => void;
 }) {
   return (
     <div className="flex flex-col gap-8">
@@ -321,31 +377,55 @@ function TopicPicker({
       {CATEGORY_ORDER.map((category) => {
         const tasks = SPEAKING_TASKS.filter((t) => t.category === category);
         if (tasks.length === 0) return null;
+        const doneCount = tasks.filter((t) => done[t.id]).length;
         return (
           <section key={category}>
-            <h2 className="text-[20px] font-semibold text-ink-900">
-              {CATEGORY_LABELS[category]}
-            </h2>
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="text-[20px] font-semibold text-ink-900">
+                {CATEGORY_LABELS[category]}
+              </h2>
+              <span className="text-sm font-medium tabular-nums text-ink-500">
+                {doneCount} / {tasks.length} tehty
+              </span>
+            </div>
             <p className="mt-0.5 mb-3 text-sm text-ink-500">
               {CATEGORY_DESCRIPTIONS[category]}
             </p>
             <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {tasks.map((task) => (
-                <li key={task.id}>
-                  <button
-                    type="button"
-                    onClick={() => onChoose(task)}
-                    className="group flex h-full w-full flex-col items-start rounded-lg border border-line bg-surface px-4 py-3 text-left transition-colors duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
-                  >
-                    <span className="font-medium text-ink-900">
-                      {task.title}
-                    </span>
-                    <span className="mt-1 line-clamp-2 text-sm text-ink-500">
-                      {task.prompt}
-                    </span>
-                  </button>
-                </li>
-              ))}
+              {tasks.map((task) => {
+                const isDone = Boolean(done[task.id]);
+                return (
+                  <li key={task.id} className="relative">
+                    <button
+                      type="button"
+                      onClick={() => onChoose(task)}
+                      className={`group flex h-full w-full flex-col items-start rounded-lg border py-3 pr-12 pl-4 text-left transition-colors duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ${
+                        isDone
+                          ? "border-success/40 bg-success-soft/50 hover:bg-success-soft"
+                          : "border-line bg-surface hover:bg-bg-subtle"
+                      }`}
+                    >
+                      <span className="font-medium text-ink-900">
+                        {task.title}
+                      </span>
+                      <span className="mt-1 line-clamp-2 text-sm text-ink-500">
+                        {task.prompt}
+                      </span>
+                    </button>
+                    {/* Sibling of the card button (buttons can't nest). */}
+                    <button
+                      type="button"
+                      onClick={() => onToggleDone(task)}
+                      aria-pressed={isDone}
+                      aria-label={`Tehty: ${task.title}`}
+                      title={isDone ? "Poista tehty-merkintä" : "Merkitse tehdyksi"}
+                      className="group/done absolute top-1.5 right-1.5 flex h-9 w-9 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    >
+                      <DoneMark done={isDone} />
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         );
@@ -369,6 +449,8 @@ function PracticeView({
   onStop,
   onRetry,
   onBack,
+  isDone,
+  onToggleDone,
 }: {
   task: SpeakingTask;
   phase: Phase;
@@ -384,6 +466,8 @@ function PracticeView({
   onStop: () => void;
   onRetry: () => void;
   onBack: () => void;
+  isDone: boolean;
+  onToggleDone: () => void;
 }) {
   return (
     <div className="flex flex-col gap-6">
@@ -409,9 +493,25 @@ function PracticeView({
 
       {/* Task card */}
       <div className="glass rounded-lg p-6">
-        <span className="text-xs font-medium uppercase tracking-wide text-accent-ink">
-          {CATEGORY_LABELS[task.category]}
-        </span>
+        <div className="flex items-start justify-between gap-3">
+          <span className="text-xs font-medium uppercase tracking-wide text-accent-ink">
+            {CATEGORY_LABELS[task.category]}
+          </span>
+          <button
+            type="button"
+            onClick={onToggleDone}
+            aria-pressed={isDone}
+            title={isDone ? "Poista tehty-merkintä" : "Merkitse tehdyksi"}
+            className={`group/done -mt-1 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm font-medium transition-colors duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+              isDone
+                ? "border-success/50 bg-success-soft text-ink-900"
+                : "border-line bg-surface/60 text-ink-700 hover:text-ink-900"
+            }`}
+          >
+            <DoneMark done={isDone} />
+            Tehty
+          </button>
+        </div>
         <h2 className="mt-1 text-[20px] font-semibold text-ink-900">
           {task.title}
         </h2>
