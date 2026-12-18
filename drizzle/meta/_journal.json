@@ -36,6 +36,20 @@
       "when": 1797600392171,
       "tag": "0004_usage_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797601609125,
+      "tag": "0005_practice_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797601996630,
+      "tag": "0006_practice_sessions_no_audio",
+      "breakpoints": true
     }
   ]
 }

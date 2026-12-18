@@ -20,12 +20,12 @@ export const LEGAL = {
 export const PROCESSORS = [
   {
     name: "Vercel",
-    purpose: "Hosts the website and runs the server code.",
+    purpose: "Hosts the website, runs the server code and counts anonymous page views.",
     location: "EU and USA",
   },
   {
     name: "Neon",
-    purpose: "Database that stores your account, sessions and subscription status.",
+    purpose: "Database that stores your account, saved transcripts and feedback, and subscription status.",
     location: "Region chosen for our database",
   },
   {

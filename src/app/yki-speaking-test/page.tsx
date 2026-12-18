@@ -86,7 +86,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: `Is ${SITE_NAME} free?`,
-    a: `Yes. You get ${FREE_DAILY_LIMIT} rated answers a day for free, with no account needed. Pro removes the daily limit for €${PRO_PRICES.monthly} a month or €${PRO_PRICES.yearly} a year. Your recordings and feedback are stored only in your own browser.`,
+    a: `Yes. You get ${FREE_DAILY_LIMIT} rated answers a day for free, with no account needed. Pro removes the daily limit for €${PRO_PRICES.monthly} a month or €${PRO_PRICES.yearly} a year. Your recordings are stored only in your own browser. If you sign in, your transcripts and feedback are also saved to your account so you can review them on any device.`,
   },
 ];
 

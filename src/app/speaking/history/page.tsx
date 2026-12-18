@@ -1,20 +1,23 @@
 "use client";
 
-// History of saved speaking sessions. Every completed practice is stored
-// on-device (see src/lib/recordings.ts); here the learner browses past
-// attempts, plays their own recording back, and re-reads the full AI feedback
-// with all corrections. Nothing leaves the browser.
+// History of saved speaking sessions. Every completed practice is stored in
+// the browser and, for signed-in learners, on their account so the transcript
+// and feedback follow them across devices (see src/lib/recordings.ts). The
+// recording itself stays on the device it was made on. Here the learner browses
+// past attempts, plays their own recording back, and re-reads the full AI
+// feedback with all corrections.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import FeedbackView from "@/components/FeedbackView";
 import { btnPrimary, container, linkQuiet } from "@/components/ui";
+import { useSession } from "@/lib/auth-client";
 import {
-  deleteRecording,
-  getRecording,
-  listRecordingSummaries,
-  type RecordingSummary,
-  type SavedRecording,
+  deleteSession,
+  listSessions,
+  loadSession,
+  type SessionDetail,
+  type SessionSummary,
 } from "@/lib/recordings";
 import { CATEGORY_LABELS } from "@/lib/speaking-tasks";
 
@@ -39,32 +42,41 @@ function formatDuration(totalSeconds: number): string {
 const CONFIRM_DELETE = "Delete this practice session permanently?";
 
 export default function SpeakingHistory() {
-  const [summaries, setSummaries] = useState<RecordingSummary[] | null>(null);
+  const { data: session, isPending: sessionPending } = useSession();
+  const userId = session?.user.id ?? null;
+  const [summaries, setSummaries] = useState<SessionSummary[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   // The recording currently opened for review (loaded on demand with its audio).
-  const [selected, setSelected] = useState<SavedRecording | null>(null);
+  const [selected, setSelected] = useState<SessionDetail | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const audioUrlRef = useRef<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
-      setSummaries(await listRecordingSummaries());
+      setSummaries(await listSessions(userId));
+      setLoadError(null);
     } catch {
-      setLoadError("Your saved sessions couldn't be loaded in this browser.");
+      setLoadError("Your saved sessions couldn't be loaded.");
     }
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
-    // Load saved sessions from IndexedDB on mount. The setState happens after
-    // an await inside refresh(), not synchronously, so it doesn't cascade —
-    // the rule can't see through the async boundary.
+    // Wait until we know who is signed in, so the list is the right account's.
+    if (sessionPending) return;
+    // Load saved sessions (browser + account) once the session is known. The
+    // setState happens after an await inside refresh(), not synchronously, so
+    // it doesn't cascade — the rule can't see through the async boundary.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh();
-    // Release the playback URL when leaving the page.
+  }, [refresh, sessionPending]);
+
+  // Release the playback URL when leaving the page.
+  useEffect(() => {
     return () => {
       if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
     };
-  }, [refresh]);
+  }, []);
 
   function setPlaybackUrl(url: string | null) {
     if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
@@ -72,14 +84,21 @@ export default function SpeakingHistory() {
     setAudioUrl(url);
   }
 
-  async function openRecording(id: string) {
-    const record = await getRecording(id);
+  async function openRecording(summary: SessionSummary) {
+    setActionError(null);
+    let record: SessionDetail | undefined;
+    try {
+      record = await loadSession(summary, userId);
+    } catch {
+      setActionError("This session couldn't be loaded. Check your connection and try again.");
+      return;
+    }
     if (!record) {
-      // Vanished (e.g. deleted in another tab) — refresh the list instead.
+      // Vanished (e.g. deleted in another tab or device) — refresh the list.
       void refresh();
       return;
     }
-    setPlaybackUrl(URL.createObjectURL(record.audio));
+    setPlaybackUrl(record.audio ? URL.createObjectURL(record.audio) : null);
     setSelected(record);
     window.scrollTo({ top: 0 });
   }
@@ -89,20 +108,34 @@ export default function SpeakingHistory() {
     setSelected(null);
   }
 
-  async function removeRecording(id: string) {
-    await deleteRecording(id);
-    if (selected?.id === id) closeRecording();
+  async function removeRecording(summary: SessionSummary) {
+    setActionError(null);
+    try {
+      await deleteSession(summary, userId);
+    } catch {
+      setActionError("This session couldn't be deleted. Check your connection and try again.");
+      return;
+    }
+    if (selected?.id === summary.id) closeRecording();
     await refresh();
   }
 
   return (
     <main className={`${container} flex-1 pt-8 pb-24 sm:pt-10`}>
+      {actionError ? (
+        <p
+          className="mb-6 border-l-2 border-danger bg-danger-soft px-4 py-3 text-sm text-danger"
+          role="alert"
+        >
+          {actionError}
+        </p>
+      ) : null}
       {selected ? (
         <ReviewView
           recording={selected}
           audioUrl={audioUrl}
           onBack={closeRecording}
-          onDelete={() => void removeRecording(selected.id)}
+          onDelete={() => void removeRecording(selected)}
         />
       ) : (
         <div className="pt-8 sm:pt-14">
@@ -113,15 +146,19 @@ export default function SpeakingHistory() {
             </h1>
             <p className="mt-5 max-w-[36rem] text-lg leading-relaxed text-ink-500">
               Listen to your recordings again and review every correction.
-              Sessions are stored only in this browser.
+              {sessionPending
+                ? null
+                : userId
+                  ? " Your feedback is saved to your account and follows you to any device. Recordings stay on the device you made them on."
+                  : " Sessions are stored only in this browser. Sign in to keep them on your account and see them on any device."}
             </p>
           </div>
           <div className="mt-14">
             <HistoryList
               summaries={summaries}
               loadError={loadError}
-              onOpen={(id) => void openRecording(id)}
-              onDelete={(id) => void removeRecording(id)}
+              onOpen={(s) => void openRecording(s)}
+              onDelete={(s) => void removeRecording(s)}
             />
           </div>
         </div>
@@ -154,10 +191,10 @@ function HistoryList({
   onOpen,
   onDelete,
 }: {
-  summaries: RecordingSummary[] | null;
+  summaries: SessionSummary[] | null;
   loadError: string | null;
-  onOpen: (id: string) => void;
-  onDelete: (id: string) => void;
+  onOpen: (summary: SessionSummary) => void;
+  onDelete: (summary: SessionSummary) => void;
 }) {
   if (loadError) {
     return (
@@ -232,7 +269,7 @@ function HistoryList({
             <li key={s.id} className="relative border-b border-line">
               <button
                 type="button"
-                onClick={() => onOpen(s.id)}
+                onClick={() => onOpen(s)}
                 className="group grid w-full grid-cols-[56px_minmax(0,1fr)] items-start gap-x-5 py-6 pr-14 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 sm:grid-cols-[72px_minmax(0,1fr)_auto] sm:items-center"
               >
                 <span className="flex items-baseline gap-1">
@@ -282,7 +319,7 @@ function HistoryList({
                 aria-label={`Delete session: ${s.taskTitle}`}
                 title="Delete"
                 onClick={() => {
-                  if (window.confirm(CONFIRM_DELETE)) onDelete(s.id);
+                  if (window.confirm(CONFIRM_DELETE)) onDelete(s);
                 }}
                 className="absolute top-1/2 right-0 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-ink-300 transition-colors hover:bg-danger-soft hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger"
               >
@@ -302,7 +339,7 @@ function ReviewView({
   onBack,
   onDelete,
 }: {
-  recording: SavedRecording;
+  recording: SessionDetail;
   audioUrl: string | null;
   onBack: () => void;
   onDelete: () => void;
@@ -344,6 +381,11 @@ function ReviewView({
         <p lang="fi" className="mt-3 max-w-[60ch] text-[17px] leading-relaxed text-ink-700">
           {recording.taskPrompt}
         </p>
+        {recording.audio ? null : (
+          <p className="mt-4 text-sm text-ink-500">
+            The recording isn&rsquo;t available here. Recordings stay on the device you made them on.
+          </p>
+        )}
       </article>
 
       <div className="mt-10">

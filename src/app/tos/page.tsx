@@ -126,8 +126,9 @@ export default function TermsPage() {
       <Section n={8} title="Availability">
         <p>
           We work to keep the service running, but we can&rsquo;t promise it will always be available or
-          error-free. Your saved history lives in your browser, so clearing your browser data or switching
-          devices will remove it. We are not responsible for that loss.
+          error-free. Your recordings, and your whole history if you are not signed in, live only in your
+          browser, so clearing your browser data or switching devices will remove them. We are not
+          responsible for that loss.
         </p>
       </Section>
 

@@ -39,7 +39,8 @@ import {
   container,
   linkQuiet,
 } from "@/components/ui";
-import { saveRecording } from "@/lib/recordings";
+import { useSession } from "@/lib/auth-client";
+import { saveSession, uploadPendingSessions } from "@/lib/recordings";
 import { getTaskNotes, setTaskNotes } from "@/lib/task-notes";
 import {
   getCompletedTasksState,
@@ -112,11 +113,17 @@ export default function SpeakingPractice({
   const { usage, refresh: refreshUsage } = usePracticeUsage();
 
   // Once signed in, merge the done-marks made in this browser into the
-  // account (and pull in marks from other devices), so none are lost.
+  // account (and pull in marks from other devices), and upload sessions saved
+  // here before signing in, so none are lost.
   const signedIn = usage?.signedIn ?? false;
+  const { data: authSession } = useSession();
+  const userId = authSession?.user.id ?? null;
   useEffect(() => {
     if (signedIn) void syncCompletedTasksWithAccount();
   }, [signedIn]);
+  useEffect(() => {
+    if (userId) void uploadPendingSessions(userId);
+  }, [userId]);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -313,11 +320,12 @@ export default function SpeakingPractice({
       setPhase("result");
       window.scrollTo({ top: 0 });
 
-      // Persist the whole session locally so it can be reopened from the
-      // history view. A save failure shouldn't wreck the result the learner is
-      // already looking at, so it's best-effort.
+      // Persist the whole session (in this browser, and on the account when
+      // signed in) so it can be reopened from the history view on any device.
+      // A save failure shouldn't wreck the result the learner is already
+      // looking at, so it's best-effort.
       try {
-        await saveRecording({
+        await saveSession({
           id: crypto.randomUUID(),
           taskId: task.id,
           taskTitle: task.title,
@@ -329,7 +337,7 @@ export default function SpeakingPractice({
           mimeType: blob.type || "audio/webm",
           durationSeconds: durationRef.current,
           createdAt: Date.now(),
-        });
+        }, userId);
       } catch (saveErr) {
         console.error("Saving the recording failed", saveErr);
       }

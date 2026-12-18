@@ -8,7 +8,7 @@ import {
 } from "@/lib/speaking-tasks";
 
 // Every indexable page: the practice app, the guide, the four task-type hubs
-// and one page per task. Sign-in and the on-device history are noindex and
+// and one page per task. Sign-in and the personal history are noindex and
 // left out.
 export default function sitemap(): MetadataRoute.Sitemap {
   return [

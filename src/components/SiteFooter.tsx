@@ -25,7 +25,7 @@ export default function SiteFooter() {
               for the YKI intermediate speaking test.
             </span>
           </p>
-          <p>Your past sessions are stored only in this browser.</p>
+          <p>Recordings stay in this browser. Sign in to keep your feedback on any device.</p>
         </div>
         <nav aria-label="Task types">
           <p className="font-medium text-ink-700">Task types</p>

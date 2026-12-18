@@ -5,8 +5,14 @@
 // We use IndexedDB rather than localStorage because the payload is a binary
 // audio Blob: localStorage only holds strings and caps out around 5 MB, while
 // IndexedDB stores Blobs natively (kept on disk, materialised lazily) and scales
-// to many minutes of audio. Everything lives in the browser — nothing is sent to
-// a server — so "localhost" recordings stay on the learner's machine.
+// to many minutes of audio.
+//
+// Signed-out sessions live only in this browser. For a signed-in learner the
+// account (/api/practice-sessions) holds every session's task, transcript and
+// feedback, so the history list follows them across devices. The audio is
+// never uploaded: it stays in the IndexedDB of the browser it was recorded in,
+// so a session opened on another device shows its feedback without playback.
+// Sessions made before signing in are uploaded (minus audio) on sign-in.
 
 import type { Feedback, TaskCategory } from "./speaking-tasks";
 
@@ -29,6 +35,12 @@ export interface SavedRecording {
   durationSeconds: number;
   /** Epoch milliseconds when the session was saved. */
   createdAt: number;
+  /**
+   * Local copies only: the user id of the account this session is saved to.
+   * Unset means it exists only in this browser and still needs uploading
+   * when someone signs in.
+   */
+  syncedTo?: string;
 }
 
 const DB_NAME = "yki-helper";
@@ -38,6 +50,12 @@ const STORE = "recordings";
 // A recording as shown in the history list — everything except the audio Blob,
 // so the list can render without materialising every recording's bytes.
 export type RecordingSummary = Omit<SavedRecording, "audio">;
+
+/** A session in the history list: local, from the account, or both. */
+export type SessionSummary = Omit<RecordingSummary, "mimeType">;
+
+/** An opened session. `audio` is present only on the device that recorded it. */
+export type SessionDetail = SessionSummary & { audio?: Blob; mimeType?: string };
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -95,7 +113,7 @@ export function deleteRecording(id: string): Promise<void> {
   );
 }
 
-// All saved sessions, newest first, without their audio Blobs (see
+// All sessions stored in this browser, newest first, without their audio Blobs (see
 // RecordingSummary). We walk the createdAt index in descending order via a
 // cursor so only lightweight metadata is read for the list.
 export async function listRecordingSummaries(): Promise<RecordingSummary[]> {
@@ -117,4 +135,182 @@ export async function listRecordingSummaries(): Promise<RecordingSummary[]> {
     tx.onerror = () => reject(tx.error);
     tx.oncomplete = () => resolve(summaries);
   });
+}
+
+// --- Account sync ---
+
+const API = "/api/practice-sessions";
+
+async function apiError(res: Response): Promise<Error> {
+  const body = (await res.json().catch(() => null)) as { error?: string } | null;
+  return new Error(body?.error || `Request failed (${res.status}).`);
+}
+
+function visibleTo(userId: string | null) {
+  // Signed out: only sessions never tied to an account, so signing out on a
+  // shared computer hides your history. Signed in: yours plus not-yet-uploaded
+  // ones (which are about to be uploaded to you).
+  return (r: SessionSummary) => !r.syncedTo || r.syncedTo === userId;
+}
+
+function newestFirst(a: SessionSummary, b: SessionSummary) {
+  return b.createdAt - a.createdAt;
+}
+
+// Save a session's text to the account. The audio deliberately stays local.
+async function uploadRecording(recording: SavedRecording): Promise<void> {
+  const { id, taskId, taskTitle, taskCategory, taskPrompt, transcript, feedback, durationSeconds, createdAt } =
+    recording;
+  const res = await fetch(API, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      id,
+      taskId,
+      taskTitle,
+      taskCategory,
+      taskPrompt,
+      transcript,
+      feedback,
+      durationSeconds,
+      createdAt,
+    }),
+  });
+  if (!res.ok) throw await apiError(res);
+}
+
+async function markSynced(id: string, userId: string) {
+  const record = await getRecording(id);
+  if (record && !record.syncedTo) await saveRecording({ ...record, syncedTo: userId });
+}
+
+/** Upload one unsynced local session to the account; true on success. */
+async function uploadLocal(id: string, userId: string): Promise<boolean> {
+  try {
+    const record = await getRecording(id);
+    if (!record) return false;
+    await uploadRecording(record);
+    await markSynced(id, userId);
+    return true;
+  } catch (err) {
+    console.error("Uploading a saved session failed", err);
+    return false;
+  }
+}
+
+/**
+ * Save a finished session in this browser and, when signed in, to the account.
+ * A failed upload is retried on the next sync from the local copy. Throws only
+ * if the session couldn't be saved anywhere.
+ */
+export async function saveSession(
+  recording: SavedRecording,
+  userId: string | null,
+): Promise<void> {
+  try {
+    await saveRecording(recording);
+  } catch (localErr) {
+    // Browser storage blocked: the account is the only place left to keep it.
+    if (!userId) throw localErr;
+    await uploadRecording(recording);
+    return;
+  }
+  if (userId) await uploadLocal(recording.id, userId);
+}
+
+const pendingUploads = new Map<string, Promise<void>>();
+
+/**
+ * Upload every session saved in this browser before signing in, so nothing is
+ * lost and it shows up on the learner's other devices. Runs once per page load
+ * per account.
+ */
+export function uploadPendingSessions(userId: string): Promise<void> {
+  let pending = pendingUploads.get(userId);
+  if (!pending) {
+    pending = (async () => {
+      try {
+        const local = await listRecordingSummaries();
+        for (const r of local) if (!r.syncedTo) await uploadLocal(r.id, userId);
+      } catch {
+        // IndexedDB unavailable: nothing local to upload.
+      }
+    })();
+    pendingUploads.set(userId, pending);
+  }
+  return pending;
+}
+
+/**
+ * The learner's saved sessions, newest first. Signed in, this merges the
+ * account's sessions with this browser's: local-only sessions are uploaded,
+ * and local copies of sessions deleted on another device are removed. If the
+ * server can't be reached, the local copies are shown.
+ */
+export async function listSessions(userId: string | null): Promise<SessionSummary[]> {
+  let local: RecordingSummary[] = [];
+  let localError: unknown = null;
+  try {
+    local = await listRecordingSummaries();
+  } catch (err) {
+    localError = err;
+  }
+  if (!userId) {
+    if (localError) throw localError;
+    return local.filter(visibleTo(null));
+  }
+
+  let remote: SessionSummary[];
+  try {
+    const res = await fetch(API, { cache: "no-store" });
+    if (!res.ok) throw await apiError(res);
+    remote = ((await res.json()) as { sessions: SessionSummary[] }).sessions.map((s) => ({
+      ...s,
+      syncedTo: userId,
+    }));
+  } catch (err) {
+    if (localError) throw err;
+    return local.filter(visibleTo(userId));
+  }
+
+  const remoteIds = new Set(remote.map((s) => s.id));
+  const merged: SessionSummary[] = [...remote];
+  for (const r of local) {
+    if (remoteIds.has(r.id)) continue;
+    if (r.syncedTo === userId) {
+      // Deleted on another device.
+      await deleteRecording(r.id).catch(() => {});
+    } else if (!r.syncedTo) {
+      const uploaded = await uploadLocal(r.id, userId);
+      merged.push(uploaded ? { ...r, syncedTo: userId } : r);
+    }
+  }
+  return merged.sort(newestFirst);
+}
+
+/**
+ * An opened session. With the local copy (this is the device that recorded
+ * it) it includes the audio; a session from the account recorded on another
+ * device comes without it.
+ */
+export async function loadSession(
+  summary: SessionSummary,
+  userId: string | null,
+): Promise<SessionDetail | undefined> {
+  const local = await getRecording(summary.id).catch(() => undefined);
+  if (local && visibleTo(userId)(local)) return local;
+  if (!userId || summary.syncedTo !== userId) return undefined;
+  return summary;
+}
+
+/** Delete a session from the account (when it's saved there) and this browser. */
+export async function deleteSession(
+  summary: SessionSummary,
+  userId: string | null,
+): Promise<void> {
+  if (userId && summary.syncedTo === userId) {
+    const res = await fetch(`${API}/${encodeURIComponent(summary.id)}`, { method: "DELETE" });
+    if (!res.ok) throw await apiError(res);
+  }
+  await deleteRecording(summary.id).catch(() => {});
 }

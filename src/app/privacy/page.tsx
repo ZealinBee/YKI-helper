@@ -21,8 +21,9 @@ export default function PrivacyPage() {
         </p>
       }
       summary={[
-        "Your recordings, transcripts and feedback history are saved only in your own browser, not on our servers.",
-        "To score an answer, we send the audio for transcription and the text for AI evaluation, then discard it.",
+        "Your audio recordings are saved only in your own browser, never on our servers.",
+        "If you sign in, we save the transcript and feedback of each practice session to your account so you can see them on any device. You can delete them at any time.",
+        "To score an answer, we send the audio for transcription and the text for AI evaluation.",
         "If you sign in, we store your name, email, profile picture and the topics you mark as done to run your account.",
         "Payments are handled by Stripe. We never see your full card number.",
         "No ads, no tracking cookies and no selling of your data.",
@@ -54,10 +55,21 @@ export default function PrivacyPage() {
         <p>
           <strong>Your spoken answers.</strong> When you submit an answer, your audio recording is sent
           through our server to our speech-to-text provider. The resulting transcript and the task you
-          answered are then sent to our AI provider to produce your score and feedback. We do not keep
-          the audio, the transcript or the feedback on our servers once the response is returned to you.
+          answered are then sent to our AI provider to produce your score and feedback. We never keep the
+          audio on our servers. If you are not signed in, we don&rsquo;t keep the transcript or the
+          feedback either once the response is returned to you.
           <br />
           <em>Legal basis: contract (to provide the feedback you asked for).</em>
+        </p>
+        <p>
+          <strong>Saved practice sessions.</strong> If you are signed in, each finished session (the
+          transcript, the task you answered, the feedback, its length and the time) is saved to your
+          account, so your history follows you to other devices. The audio recording is not included.
+          Sessions you made in your browser before signing in are added to your account the same way
+          when you sign in. You can delete any session from your history page, and it is then removed
+          from our servers.
+          <br />
+          <em>Legal basis: contract (to provide the history feature).</em>
         </p>
         <p>
           <strong>Usage records.</strong> Each time you get an answer scored, we record the time it
@@ -84,12 +96,18 @@ export default function PrivacyPage() {
         </p>
       </Section>
 
-      <Section n={3} title="Data kept only in your browser">
+      <Section n={3} title="Data kept in your browser">
         <p>
-          Your past sessions (audio, transcripts and feedback) and your own task notes are stored in
-          your browser&rsquo;s own storage (IndexedDB and localStorage) on your device. They are never
-          uploaded to us. They don&rsquo;t sync between devices, and clearing your browser data deletes
-          them permanently.
+          Your past sessions (audio, transcripts and feedback) are stored in your browser&rsquo;s own
+          storage (IndexedDB) on your device. The audio recordings are only ever kept there: they are
+          never uploaded to us and don&rsquo;t sync between devices, and clearing your browser data
+          deletes them permanently. If you are not signed in, the same goes for the transcripts and
+          feedback. If you are signed in, those are also saved to your account (see above). Sessions
+          saved to an account are hidden in that browser while you are signed out.
+        </p>
+        <p>
+          Your own task notes are stored only in your browser&rsquo;s localStorage and are never
+          uploaded to us.
         </p>
         <p>
           The topics you&rsquo;ve marked as done are also kept in your browser. If you sign in, we
@@ -103,7 +121,9 @@ export default function PrivacyPage() {
           We use one strictly necessary cookie to keep you signed in, and one that holds a random ID
           so we can count free practices if you are not signed in. Sign-in also sets short-lived
           cookies that protect the login flow. We do not use analytics, advertising or tracking
-          cookies, so we don&rsquo;t ask for cookie consent. Stripe may set its own cookies on its
+          cookies, so we don&rsquo;t ask for cookie consent. To see which pages are used, we count
+          page views with Vercel Web Analytics, which sets no cookies and does not identify you or
+          follow you across sites. Stripe may set its own cookies on its
           checkout and billing pages to prevent fraud.
         </p>
       </Section>
@@ -159,8 +179,12 @@ export default function PrivacyPage() {
             <strong>Sessions:</strong> until you sign out or the session expires.
           </li>
           <li>
-            <strong>Audio and transcripts:</strong> not stored by us. Our providers keep them only
-            as briefly as their own terms allow.
+            <strong>Saved transcripts and feedback</strong> (signed-in users): until you delete the
+            session or your account is deleted.
+          </li>
+          <li>
+            <strong>Audio, and transcripts of answers you submit while signed out:</strong> not stored
+            by us. Our providers keep them only as briefly as their own terms allow.
           </li>
           <li>
             <strong>Payment records:</strong> for as long as Finnish accounting law requires (up to 10

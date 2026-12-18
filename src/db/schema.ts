@@ -4,3 +4,4 @@
 export * from "./auth-schema";
 export * from "./usage-schema";
 export * from "./completed-tasks-schema";
+export * from "./practice-sessions-schema";
