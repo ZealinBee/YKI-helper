@@ -48,4 +48,9 @@ export const PROCESSORS = [
     purpose: "Payments, subscriptions, invoices and the billing portal.",
     location: "EU and USA",
   },
+  {
+    name: "Google Ads",
+    purpose: "Measures which of our ads lead to Pro subscriptions, only if you accept its cookies.",
+    location: "EU and USA",
+  },
 ] as const;

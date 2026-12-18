@@ -5,6 +5,7 @@ import "./globals.css";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
 import JsonLd from "@/components/JsonLd";
+import AdConsent from "@/components/AdConsent";
 import {
   SITE_DESCRIPTION,
   SITE_KEYWORDS,
@@ -109,6 +110,7 @@ export default function RootLayout({
         {children}
         <SiteFooter />
         <Analytics />
+        <AdConsent />
       </body>
     </html>
   );

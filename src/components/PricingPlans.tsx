@@ -57,7 +57,9 @@ export default function PricingPlans({
     const { error } = await authClient.subscription.upgrade({
       plan: "pro",
       annual: interval === "yearly",
-      successUrl: "/speaking?upgraded=1",
+      // {CHECKOUT_SESSION_ID} is filled in by Stripe; AdConsent reports it to
+      // Google Ads as a Pro purchase conversion.
+      successUrl: "/speaking?upgraded=1&cs={CHECKOUT_SESSION_ID}",
       cancelUrl: "/pricing",
     });
     if (error) {

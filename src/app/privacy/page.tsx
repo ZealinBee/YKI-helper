@@ -26,7 +26,7 @@ export default function PrivacyPage() {
         "To score an answer, we send the audio for transcription and the text for AI evaluation.",
         "If you sign in, we store your name, email, profile picture and the topics you mark as done to run your account.",
         "Payments are handled by Stripe. We never see your full card number.",
-        "No ads, no tracking cookies and no selling of your data.",
+        "No ads in the app and no selling of your data. Google Ads cookies, which measure our own ads, are used only if you accept them.",
       ]}
     >
       <Section n={1} title="Who is responsible for your data">
@@ -120,17 +120,30 @@ export default function PrivacyPage() {
         <p>
           We use one strictly necessary cookie to keep you signed in, and one that holds a random ID
           so we can count free practices if you are not signed in. Sign-in also sets short-lived
-          cookies that protect the login flow. We do not use analytics, advertising or tracking
-          cookies, so we don&rsquo;t ask for cookie consent. To see which pages are used, we count
-          page views with Vercel Web Analytics, which sets no cookies and does not identify you or
-          follow you across sites. Stripe may set its own cookies on its
-          checkout and billing pages to prevent fraud.
+          cookies that protect the login flow. To see which pages are used, we count page views with
+          Vercel Web Analytics, which sets no cookies and does not identify you or follow you across
+          sites. Stripe may set its own cookies on its checkout and billing pages to prevent fraud.
+        </p>
+        <p>
+          <strong>Google Ads cookies (only if you accept).</strong> We advertise on Google Search. If
+          you click Accept in our cookie banner, we load Google&rsquo;s tag, which sets cookies that
+          remember you came from one of our ads, and tells Google Ads when you buy Pro (with an order
+          reference, not your name or email). This lets us see which ads lead to subscriptions. If you
+          decline, or don&rsquo;t answer, Google&rsquo;s tag is not loaded at all. You can change your
+          choice at any time with &ldquo;Cookie settings&rdquo; at the bottom of every page. Google
+          processes this data under its own{" "}
+          <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">
+            privacy policy
+          </a>
+          .
+          <br />
+          <em>Legal basis: your consent (GDPR art. 6(1)(a)), which you can withdraw at any time.</em>
         </p>
       </Section>
 
       <Section n={5} title="Who we share data with">
         <p>
-          We don&rsquo;t sell your data or share it for advertising. We share only what each of these
+          We don&rsquo;t sell your data or share it with advertisers. We share only what each of these
           service providers needs to do its job for us:
         </p>
         <div className="overflow-x-auto rounded-[var(--radius-md)] border border-line bg-surface">

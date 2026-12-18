@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { LogoMark } from "@/components/Logo";
 import { container } from "@/components/ui";
+import { CookieSettingsButton } from "@/components/AdConsent";
 import {
   CATEGORY_INFO,
   CATEGORY_LABELS,
@@ -61,6 +62,9 @@ export default function SiteFooter() {
               <Link href="/tos" className={linkCls}>
                 Terms
               </Link>
+            </li>
+            <li>
+              <CookieSettingsButton className={`${linkCls} cursor-pointer`} />
             </li>
           </ul>
         </nav>
