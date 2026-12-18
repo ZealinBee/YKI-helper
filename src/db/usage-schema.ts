@@ -1,7 +1,9 @@
-// One row per rated practice answer, used to enforce the free daily limit.
-// Signed-in users are counted by user id. Signed-out visitors are counted by
-// an anonymous visitor cookie, with a hashed IP as a looser backstop against
-// clearing cookies.
+// One row per metered AI call, used to enforce the daily limits: `evaluate`
+// is a rated practice answer (the free daily limit), `transcribe` is one
+// speech-to-text call (a separate, looser cap so the STT endpoint can't be
+// called in a loop). Signed-in users are counted by user id. Signed-out
+// visitors are counted by an anonymous visitor cookie, with a hashed IP as a
+// looser backstop against clearing cookies.
 
 import { index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { user } from "./auth-schema";
@@ -13,6 +15,7 @@ export const practiceUsage = pgTable(
     userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
     visitorId: text("visitor_id"),
     ipHash: text("ip_hash"),
+    kind: text("kind").$type<"evaluate" | "transcribe">().notNull().default("evaluate"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [

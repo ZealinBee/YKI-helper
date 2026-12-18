@@ -1,0 +1,1 @@
+ALTER TABLE "practice_usage" ADD COLUMN "kind" text DEFAULT 'evaluate' NOT NULL;

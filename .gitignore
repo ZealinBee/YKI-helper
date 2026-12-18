@@ -41,3 +41,7 @@ yarn-error.log*
 next-env.d.ts
 !.env.example
 .env*.local
+
+# speech-to-text comparison (scripts/stt-compare.mjs)
+stt-samples/
+stt-compare-*.json

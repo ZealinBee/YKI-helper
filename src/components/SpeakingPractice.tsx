@@ -299,14 +299,7 @@ export default function SpeakingPractice({
       const evalRes = await fetch("/api/evaluate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          task: {
-            category: CATEGORY_LABELS[task.category],
-            title: task.title,
-            prompt: task.prompt,
-          },
-          transcript: spoken,
-        }),
+        body: JSON.stringify({ taskId: task.id, transcript: spoken }),
       });
       if (!evalRes.ok) throw new Error((await evalRes.json()).error);
       const { feedback: result } = (await evalRes.json()) as {

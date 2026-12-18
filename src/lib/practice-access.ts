@@ -16,6 +16,16 @@ export function dailyLimitReached() {
   return Response.json({ error: LIMIT_MESSAGE, code: "DAILY_LIMIT" }, { status: 429 });
 }
 
+export function transcriptionLimitReached() {
+  return Response.json(
+    {
+      error: "You've reached today's limit for recordings. Please come back tomorrow.",
+      code: "TRANSCRIBE_LIMIT",
+    },
+    { status: 429 },
+  );
+}
+
 // Keyed hash so the raw IP is never stored, and the hashes can't be reversed
 // by brute-forcing the IPv4 space without the server secret.
 function hashIp(request: Request): string | null {

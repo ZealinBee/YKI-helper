@@ -9,13 +9,13 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { dailyLimitReached, getPracticeSubject } from "@/lib/practice-access";
+import { CATEGORY_LABELS, getTask, type SpeakingTask } from "@/lib/speaking-tasks";
 import { reservePractice } from "@/lib/usage";
 
-interface TaskInfo {
-  category: string;
-  title: string;
-  prompt: string;
-}
+// Finnish speech runs roughly 1,000 characters a minute, so this covers an
+// answer far past the exam's speaking time (and anything a 4 MB recording can
+// produce) while keeping each request's token cost bounded.
+const MAX_TRANSCRIPT_CHARS = 6000;
 
 const FEEDBACK_SCHEMA = {
   type: "object" as const,
@@ -109,13 +109,27 @@ export async function POST(request: Request) {
     );
   }
 
-  const { task, transcript } = (await request.json()) as {
-    task: TaskInfo;
-    transcript: string;
-  };
+  const body = (await request.json().catch(() => null)) as {
+    taskId?: unknown;
+    transcript?: unknown;
+  } | null;
 
-  if (!transcript || !transcript.trim()) {
+  // The task text is looked up server-side by id, never taken from the client,
+  // so the prompt can't be swapped for arbitrary instructions or padded out.
+  const task = typeof body?.taskId === "string" ? getTask(body.taskId) : undefined;
+  if (!task) {
+    return Response.json({ error: "Unknown task." }, { status: 400 });
+  }
+
+  const transcript = typeof body?.transcript === "string" ? body.transcript.trim() : "";
+  if (!transcript) {
     return Response.json({ error: "Missing 'transcript'." }, { status: 400 });
+  }
+  if (transcript.length > MAX_TRANSCRIPT_CHARS) {
+    return Response.json(
+      { error: "The answer is too long to rate. Please keep it to a few minutes." },
+      { status: 413 },
+    );
   }
 
   // Each rated answer counts toward the free daily limit. The slot is
@@ -134,7 +148,7 @@ export async function POST(request: Request) {
   }
 }
 
-async function rate(task: TaskInfo, transcript: string): Promise<Response> {
+async function rate(task: SpeakingTask, transcript: string): Promise<Response> {
   const client = new Anthropic();
 
   const response = await client.messages.create({
@@ -161,7 +175,7 @@ async function rate(task: TaskInfo, transcript: string): Promise<Response> {
     messages: [
       {
         role: "user",
-        content: `Tehtävätyyppi: ${task.category}
+        content: `Tehtävätyyppi: ${CATEGORY_LABELS[task.category]}
 Tehtävän aihe: ${task.title}
 
 Tehtävänanto:

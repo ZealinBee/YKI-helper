@@ -29,6 +29,13 @@
       "when": 1797597105579,
       "tag": "0003_anon_usage_completed_tasks",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797600392171,
+      "tag": "0004_usage_kind",
+      "breakpoints": true
     }
   ]
 }
