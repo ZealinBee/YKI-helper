@@ -8,6 +8,8 @@
 // validated object back instead of having to parse free-form text.
 
 import Anthropic from "@anthropic-ai/sdk";
+import { dailyLimitReached, getPracticeSubject } from "@/lib/practice-access";
+import { reservePractice } from "@/lib/usage";
 
 interface TaskInfo {
   category: string;
@@ -116,6 +118,23 @@ export async function POST(request: Request) {
     return Response.json({ error: "Missing 'transcript'." }, { status: 400 });
   }
 
+  // Each rated answer counts toward the free daily limit. The slot is
+  // reserved up front and released if rating fails, so errors don't use it up.
+  // No account needed: signed-out visitors are counted by an anonymous cookie.
+  const release = await reservePractice(await getPracticeSubject(request));
+  if (!release) return dailyLimitReached();
+
+  try {
+    const res = await rate(task, transcript);
+    if (!res.ok) await release();
+    return res;
+  } catch (err) {
+    await release();
+    throw err;
+  }
+}
+
+async function rate(task: TaskInfo, transcript: string): Promise<Response> {
   const client = new Anthropic();
 
   const response = await client.messages.create({

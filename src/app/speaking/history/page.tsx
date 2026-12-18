@@ -1,14 +1,14 @@
 "use client";
 
-// History of saved speaking sessions. Every completed Puheharjoitus is stored
+// History of saved speaking sessions. Every completed practice is stored
 // on-device (see src/lib/recordings.ts); here the learner browses past
 // attempts, plays their own recording back, and re-reads the full AI feedback
 // with all corrections. Nothing leaves the browser.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import TabNav from "@/components/TabNav";
 import FeedbackView from "@/components/FeedbackView";
+import { btnPrimary, container, linkQuiet } from "@/components/ui";
 import {
   deleteRecording,
   getRecording,
@@ -18,11 +18,11 @@ import {
 } from "@/lib/recordings";
 import { CATEGORY_LABELS } from "@/lib/speaking-tasks";
 
-// dd.mm.yyyy klo hh:mm — the Finnish everyday format.
+// "18 Dec 2026, 13:40"
 function formatDate(epochMs: number): string {
-  return new Intl.DateTimeFormat("fi-FI", {
+  return new Intl.DateTimeFormat("en-GB", {
     day: "numeric",
-    month: "numeric",
+    month: "short",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
@@ -36,6 +36,8 @@ function formatDuration(totalSeconds: number): string {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
+const CONFIRM_DELETE = "Delete this practice session permanently?";
+
 export default function SpeakingHistory() {
   const [summaries, setSummaries] = useState<RecordingSummary[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -48,9 +50,7 @@ export default function SpeakingHistory() {
     try {
       setSummaries(await listRecordingSummaries());
     } catch {
-      setLoadError(
-        "Tallennettuja harjoituksia ei voitu ladata tässä selaimessa.",
-      );
+      setLoadError("Your saved sessions couldn't be loaded in this browser.");
     }
   }, []);
 
@@ -81,6 +81,7 @@ export default function SpeakingHistory() {
     }
     setPlaybackUrl(URL.createObjectURL(record.audio));
     setSelected(record);
+    window.scrollTo({ top: 0 });
   }
 
   function closeRecording() {
@@ -95,37 +96,55 @@ export default function SpeakingHistory() {
   }
 
   return (
-    <div className="flex flex-1 flex-col">
-      <header className="mx-auto w-full max-w-[880px] px-6 pt-12 pb-6 lg:max-w-none lg:px-12 2xl:max-w-[1760px]">
-        <h1 className="text-[32px] font-semibold leading-[38px] tracking-[-0.01em] text-ink-900">
-          YKI Helper
-        </h1>
-        <p className="mt-1 text-ink-500">
-          Aiemmat puheharjoituksesi — kuuntele ja kertaa korjaukset.
-        </p>
-        <div className="mt-5">
-          <TabNav />
+    <main className={`${container} flex-1 pt-8 pb-24 sm:pt-10`}>
+      {selected ? (
+        <ReviewView
+          recording={selected}
+          audioUrl={audioUrl}
+          onBack={closeRecording}
+          onDelete={() => void removeRecording(selected.id)}
+        />
+      ) : (
+        <div className="pt-8 sm:pt-14">
+          <div className="animate-rise">
+            <p className="label">History</p>
+            <h1 className="mt-4 text-[40px] font-medium leading-[1.05] tracking-[-0.03em] text-ink-900 sm:text-[52px]">
+              Your practice sessions
+            </h1>
+            <p className="mt-5 max-w-[36rem] text-lg leading-relaxed text-ink-500">
+              Listen to your recordings again and review every correction.
+              Sessions are stored only in this browser.
+            </p>
+          </div>
+          <div className="mt-14">
+            <HistoryList
+              summaries={summaries}
+              loadError={loadError}
+              onOpen={(id) => void openRecording(id)}
+              onDelete={(id) => void removeRecording(id)}
+            />
+          </div>
         </div>
-      </header>
+      )}
+    </main>
+  );
+}
 
-      <main className="mx-auto w-full max-w-[880px] flex-1 px-6 pb-24 lg:max-w-none lg:px-12 2xl:max-w-[1760px]">
-        {selected ? (
-          <ReviewView
-            recording={selected}
-            audioUrl={audioUrl}
-            onBack={closeRecording}
-            onDelete={() => void removeRecording(selected.id)}
-          />
-        ) : (
-          <HistoryList
-            summaries={summaries}
-            loadError={loadError}
-            onOpen={(id) => void openRecording(id)}
-            onDelete={(id) => void removeRecording(id)}
-          />
-        )}
-      </main>
-    </div>
+function TrashIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+    </svg>
   );
 }
 
@@ -142,7 +161,10 @@ function HistoryList({
 }) {
   if (loadError) {
     return (
-      <p className="text-center text-sm text-danger" role="alert">
+      <p
+        className="border-l-2 border-danger bg-danger-soft px-4 py-3 text-sm text-danger"
+        role="alert"
+      >
         {loadError}
       </p>
     );
@@ -150,95 +172,127 @@ function HistoryList({
 
   // null = still loading; [] = loaded but empty.
   if (summaries === null) {
-    return <p className="text-ink-500">Ladataan…</p>;
+    return (
+      <ul className="border-t border-line" aria-hidden="true">
+        {[0, 1, 2].map((i) => (
+          <li key={i} className="border-b border-line py-6">
+            <div className="h-4 w-1/3 animate-pulse rounded-sm bg-bg-subtle" />
+            <div className="mt-3 h-3 w-2/3 animate-pulse rounded-sm bg-bg-subtle" />
+          </li>
+        ))}
+      </ul>
+    );
   }
 
   if (summaries.length === 0) {
     return (
-      <div className="glass rounded-lg p-8 text-center">
-        <p className="text-ink-900">Ei vielä tallennettuja harjoituksia.</p>
-        <p className="mt-1 text-sm text-ink-500">
-          Tee puheharjoitus, niin nauhoituksesi ja korjaukset tallentuvat tänne.
+      <div className="border-y border-line py-20 text-center">
+        <p className="text-xl font-medium text-ink-900">No sessions yet</p>
+        <p className="mx-auto mt-2 max-w-sm text-ink-500">
+          Finish a speaking task and your recording, level and corrections will
+          appear here.
         </p>
-        <Link
-          href="/speaking"
-          className="mt-5 inline-flex rounded-md bg-accent px-6 py-3 font-medium text-white shadow-[0_8px_24px_-6px_rgba(224,122,75,0.5)] transition-transform hover:scale-105 hover:bg-accent-hover active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
-        >
-          Aloita harjoitus
+        <Link href="/speaking" className={`${btnPrimary} mt-8`}>
+          Start practicing
         </Link>
       </div>
     );
   }
 
-  return (
-    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {summaries.map((s) => (
-        <li key={s.id} className="relative">
-          <button
-            type="button"
-            onClick={() => onOpen(s.id)}
-            className="group flex h-full w-full flex-col items-start rounded-lg border border-line bg-surface px-4 py-3 pr-11 text-left transition-colors duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
-          >
-            <div className="flex w-full items-center gap-2">
-              <span className="text-xs font-medium uppercase tracking-wide text-accent-ink">
-                {CATEGORY_LABELS[s.taskCategory]}
-              </span>
-              <span
-                className={`ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-mono text-sm font-semibold tabular-nums ${
-                  s.feedback.level >= 3
-                    ? "bg-success-soft text-success ring-1 ring-success/40"
-                    : "bg-[color-mix(in_srgb,var(--color-warning)_16%,transparent)] text-warning ring-1 ring-warning/40"
-                }`}
-                title={s.feedback.levelLabel}
-              >
-                {s.feedback.level}
-              </span>
-            </div>
-            <span className="mt-1 font-medium text-ink-900">{s.taskTitle}</span>
-            <span className="mt-1 line-clamp-2 text-sm text-ink-500">
-              {s.transcript}
-            </span>
-            <span className="mt-3 flex items-center gap-3 text-xs text-ink-500">
-              <span>{formatDate(s.createdAt)}</span>
-              <span aria-hidden>·</span>
-              <span className="font-mono tabular-nums">
-                {formatDuration(s.durationSeconds)}
-              </span>
-              <span aria-hidden>·</span>
-              <span>{s.feedback.corrections.length} korjausta</span>
-            </span>
-          </button>
+  const avg =
+    summaries.reduce((sum, s) => sum + s.feedback.level, 0) / summaries.length;
+  const best = Math.max(...summaries.map((s) => s.feedback.level));
+  const totalSeconds = summaries.reduce((sum, s) => sum + s.durationSeconds, 0);
 
-          {/* Delete lives on the card so a session can be removed without
-              opening it. A confirm guards the destructive action. */}
-          <button
-            type="button"
-            aria-label={`Poista harjoitus: ${s.taskTitle}`}
-            onClick={() => {
-              if (
-                window.confirm("Poistetaanko tämä harjoitus pysyvästi?")
-              ) {
-                onDelete(s.id);
-              }
-            }}
-            className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-md text-ink-500 transition-colors hover:bg-danger-soft hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger"
+  return (
+    <>
+      <dl className="grid grid-cols-2 border-y border-line md:grid-cols-4">
+        {[
+          ["Sessions", String(summaries.length)],
+          ["Average level", avg.toFixed(1)],
+          ["Best level", String(best)],
+          ["Time speaking", formatDuration(totalSeconds)],
+        ].map(([label, value]) => (
+          <div
+            key={label}
+            className="border-line py-6 even:border-l even:pl-6 max-md:nth-[n+3]:border-t md:pl-6 md:first:pl-0 md:[&:not(:first-child)]:border-l"
           >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-            </svg>
-          </button>
-        </li>
-      ))}
-    </ul>
+            <dt className="label">{label}</dt>
+            <dd className="mt-2 text-[32px] font-medium leading-none tracking-[-0.02em] tabular-nums text-ink-900">
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      <ul className="mt-10 border-t border-line">
+        {summaries.map((s) => {
+          const ok = s.feedback.level >= 3;
+          return (
+            <li key={s.id} className="relative border-b border-line">
+              <button
+                type="button"
+                onClick={() => onOpen(s.id)}
+                className="group grid w-full grid-cols-[56px_minmax(0,1fr)] items-start gap-x-5 py-6 pr-14 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 sm:grid-cols-[72px_minmax(0,1fr)_auto] sm:items-center"
+              >
+                <span className="flex items-baseline gap-1">
+                  <span className="text-[40px] font-medium leading-none tracking-[-0.04em] tabular-nums text-ink-900">
+                    {s.feedback.level}
+                  </span>
+                  <span className="text-sm text-ink-300">/6</span>
+                </span>
+                <span className="min-w-0">
+                  <span className="flex flex-wrap items-baseline gap-x-3">
+                    <span
+                      lang="fi"
+                      className="text-[17px] font-medium text-ink-900 transition-colors group-hover:text-accent"
+                    >
+                      {s.taskTitle}
+                    </span>
+                    <span lang="fi" className="text-sm text-ink-500">
+                      {CATEGORY_LABELS[s.taskCategory]}
+                    </span>
+                  </span>
+                  <span
+                    lang="fi"
+                    className="mt-1 line-clamp-1 text-[15px] text-ink-500"
+                  >
+                    {s.transcript}
+                  </span>
+                  <span className="mt-2 flex flex-wrap gap-x-3 text-xs text-ink-500 sm:hidden">
+                    <span>{formatDate(s.createdAt)}</span>
+                    <span className="tabular-nums">{formatDuration(s.durationSeconds)}</span>
+                  </span>
+                </span>
+                <span className="hidden text-right text-sm text-ink-500 sm:block">
+                  <span className="block">{formatDate(s.createdAt)}</span>
+                  <span className="mt-0.5 block tabular-nums">
+                    {formatDuration(s.durationSeconds)} ·{" "}
+                    <span className={ok ? "text-success" : "text-warning"}>
+                      {ok ? "Intermediate" : "Below intermediate"}
+                    </span>
+                  </span>
+                </span>
+              </button>
+
+              {/* Delete lives on the row so a session can be removed without
+                  opening it. A confirm guards the destructive action. */}
+              <button
+                type="button"
+                aria-label={`Delete session: ${s.taskTitle}`}
+                title="Delete"
+                onClick={() => {
+                  if (window.confirm(CONFIRM_DELETE)) onDelete(s.id);
+                }}
+                className="absolute top-1/2 right-0 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-ink-300 transition-colors hover:bg-danger-soft hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger"
+              >
+                <TrashIcon />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 
@@ -254,86 +308,68 @@ function ReviewView({
   onDelete: () => void;
 }) {
   return (
-    <div className="flex flex-col gap-6">
-      <button
-        type="button"
-        onClick={onBack}
-        className="inline-flex items-center gap-1.5 self-start text-sm font-medium text-ink-500 transition-colors hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-      >
+    <div>
+      <button type="button" onClick={onBack} className={linkQuiet}>
         <svg
-          width="18"
-          height="18"
+          width="16"
+          height="16"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
-          strokeWidth="1.75"
+          strokeWidth="1.5"
           strokeLinecap="round"
           strokeLinejoin="round"
+          aria-hidden="true"
         >
-          <path d="M19 12H5M12 19l-7-7 7-7" />
+          <path d="M19 12H5M11 18l-6-6 6-6" />
         </svg>
-        Kaikki harjoitukset
+        All sessions
       </button>
 
-      {/* Task card — the prompt the learner answered, mirroring the practice
-          view so the review has the same context. */}
-      <div className="glass rounded-lg p-6">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="text-xs font-medium uppercase tracking-wide text-accent-ink">
-            {CATEGORY_LABELS[recording.taskCategory]}
-          </span>
-          <span className="text-xs text-ink-500">
-            {formatDate(recording.createdAt)} · {" "}
-            {formatDuration(recording.durationSeconds)}
-          </span>
-        </div>
-        <h2 className="mt-1 text-[20px] font-semibold text-ink-900">
+      {/* The prompt the learner answered, so the review has the same context. */}
+      <article className="mt-10 animate-rise">
+        <p className="label">
+          <span lang="fi">{CATEGORY_LABELS[recording.taskCategory]}</span>
+          <span className="mx-2 text-ink-300">·</span>
+          {formatDate(recording.createdAt)}
+          <span className="mx-2 text-ink-300">·</span>
+          {formatDuration(recording.durationSeconds)}
+        </p>
+        <h1
+          lang="fi"
+          className="mt-3 text-[28px] font-medium leading-tight tracking-[-0.025em] text-ink-900"
+        >
           {recording.taskTitle}
-        </h2>
-        <p className="mt-3 max-w-[70ch] leading-relaxed text-ink-900">
+        </h1>
+        <p lang="fi" className="mt-3 max-w-[60ch] text-[17px] leading-relaxed text-ink-700">
           {recording.taskPrompt}
         </p>
-      </div>
+      </article>
 
-      <FeedbackView
-        feedback={recording.feedback}
-        transcript={recording.transcript}
-        audioUrl={audioUrl}
-        mimeType={recording.mimeType}
-        footer={
-          <div className="mt-2 flex flex-wrap gap-3">
-            <Link
-              href="/speaking"
-              className="rounded-md bg-accent px-6 py-3 font-medium text-white shadow-[0_8px_24px_-6px_rgba(224,122,75,0.5)] transition-transform hover:scale-105 hover:bg-accent-hover active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
-            >
-              Uusi harjoitus
-            </Link>
-            <button
-              type="button"
-              onClick={() => {
-                if (window.confirm("Poistetaanko tämä harjoitus pysyvästi?")) {
-                  onDelete();
-                }
-              }}
-              className="inline-flex items-center gap-2 rounded-md border border-line bg-surface px-5 py-3 font-medium text-danger transition-colors hover:bg-danger-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2"
-            >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-                strokeLinejoin="round"
+      <div className="mt-10">
+        <FeedbackView
+          feedback={recording.feedback}
+          transcript={recording.transcript}
+          audioUrl={audioUrl}
+          footer={
+            <div className="flex flex-col-reverse gap-3 border-t border-line pt-8 sm:flex-row sm:items-center sm:justify-between">
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm(CONFIRM_DELETE)) onDelete();
+                }}
+                className="inline-flex h-11 items-center gap-2 self-start rounded-md px-1 text-[15px] text-ink-500 transition-colors hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger sm:self-auto"
               >
-                <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-              </svg>
-              Poista
-            </button>
-          </div>
-        }
-      />
+                <TrashIcon size={16} />
+                Delete session
+              </button>
+              <Link href="/speaking" className={btnPrimary}>
+                Practice a new task
+              </Link>
+            </div>
+          }
+        />
+      </div>
     </div>
   );
 }

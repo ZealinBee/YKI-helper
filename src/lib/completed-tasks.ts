@@ -82,4 +82,55 @@ export function setTaskDone(taskId: string, isDone: boolean) {
   const { [taskId]: _previous, ...rest } = readFromStorage();
   void _previous;
   writeAll(isDone ? { ...rest, [taskId]: Date.now() } : rest);
+  // Mirror to the account when signed in. Best-effort: localStorage stays the
+  // source the UI reads, and the next sign-in merge catches anything missed.
+  if (accountSynced) {
+    void fetch("/api/completed-tasks", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ taskId, done: isDone }),
+    }).catch(() => {});
+  }
+}
+
+// --- Account sync ---
+
+// True once this page has merged with the signed-in account, so later toggles
+// are mirrored to the server.
+let accountSynced = false;
+let syncing: Promise<void> | null = null;
+
+/**
+ * Merge this browser's marks into the signed-in account and pull back the
+ * account's marks, so nothing marked before signing in is lost and marks made
+ * on other devices show up here. The merge only ever adds marks. localStorage
+ * keeps the combined set, so signing out later doesn't lose anything either.
+ */
+export function syncCompletedTasksWithAccount(): Promise<void> {
+  if (!isBrowser() || accountSynced) return Promise.resolve();
+  syncing ??= (async () => {
+    try {
+      const res = await fetch("/api/completed-tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ done: readFromStorage() }),
+      });
+      if (!res.ok) return;
+      const { done: remote } = (await res.json()) as { done: Record<string, number> };
+      // Re-read local in case a mark changed while the request was in flight.
+      const local = readFromStorage();
+      const merged = { ...remote, ...local };
+      try {
+        writeAll(merged);
+      } catch {
+        // Storage blocked: the marks are still safe on the account.
+      }
+      accountSynced = true;
+    } catch {
+      // Offline or server error: try again on the next page load.
+    } finally {
+      syncing = null;
+    }
+  })();
+  return syncing;
 }

@@ -1,42 +1,39 @@
 "use client";
 
-// The speaking-practice result dashboard. Shared between the live result (right
-// after a recording is evaluated) and the history detail (an old, replayed
-// session). Give it the feedback + transcript; pass `audioUrl` to show a
-// playback card for the learner's own recording, and `footer` for the mode's
-// action buttons (e.g. "try again" live, "delete" in history).
+// The speaking-practice result. Shared between the live result (right after a
+// recording is evaluated) and the history detail (an old, replayed session).
+// Give it the feedback + transcript; pass `audioUrl` to show playback of the
+// learner's own recording, and `footer` for the mode's action buttons.
+//
+// Labels are English; everything the AI wrote (and the learner said) is
+// Finnish and marked lang="fi". Layout is typographic: hairlines, generous
+// spacing, colour only where it carries meaning.
 
 import type { ReactNode } from "react";
+import AudioPlayer from "@/components/AudioPlayer";
 import type { Feedback } from "@/lib/speaking-tasks";
 
-// Level 3–4 is the keskitaso target: green. Below is warning, above is a strong
-// success. Colour is always paired with the numeric level + label (never colour
-// alone) per the design system's colourblind-safe rule.
-function levelTone(level: number): string {
-  // Level 3+ meets keskitaso (a pass) → success; below that → warning.
-  if (level >= 3) return "bg-success-soft text-success ring-1 ring-success/40";
-  return "bg-[color-mix(in_srgb,var(--color-warning)_16%,transparent)] text-warning ring-1 ring-warning/40";
+// Level 3+ meets keskitaso (a pass). Colour is always paired with text.
+function passes(level: number) {
+  return level >= 3;
 }
 
-// A tight, dashboard-style result: an optional recording player, a hero score
-// card, a side-by-side before→after (what you said vs. your polished text),
-// paired strength/tip columns, a two-up corrections grid, and the fresh model
-// answer tucked into a collapsible so it doesn't stretch the page. Cards tile on
-// ≥sm, stack on mobile. At most three glass surfaces are ever visible (hero,
-// polished, model), honouring the design system's blur-stacking cap.
+const BANDS = [
+  { label: "Basic", levels: [1, 2] },
+  { label: "Intermediate", levels: [3, 4] },
+  { label: "Advanced", levels: [5, 6] },
+];
+
 export default function FeedbackView({
   feedback,
   transcript,
   audioUrl,
-  mimeType,
   footer,
 }: {
   feedback: Feedback;
   transcript: string;
   /** Object URL for the learner's recording; omit to hide the player. */
   audioUrl?: string | null;
-  /** MIME type of the recording, for the <source> hint. */
-  mimeType?: string;
   /** Mode-specific action buttons rendered at the bottom. */
   footer?: ReactNode;
 }) {
@@ -45,103 +42,73 @@ export default function FeedbackView({
   const diff = feedback.polishedText?.trim()
     ? diffWords(transcript, feedback.polishedText)
     : null;
+  const level = Math.min(6, Math.max(1, Math.round(feedback.level)));
+  const ok = passes(level);
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Playback of the learner's own recording, so the review pairs what they
-          hear with the corrections below. A solid surface (not glass) — it sits
-          above the hero glass and we never stack two blurred layers. */}
-      {audioUrl && (
-        <section className="rounded-lg border border-line bg-surface p-5">
-          <Eyebrow>Nauhoituksesi</Eyebrow>
-          <audio controls src={audioUrl} className="mt-3 w-full">
-            {mimeType && <source src={audioUrl} type={mimeType} />}
-          </audio>
-        </section>
-      )}
-
-      {/* Hero: score + quick stats + summary */}
-      <div className="glass-strong rounded-lg p-6">
-        <div className="flex flex-wrap items-center gap-4">
-          <span
-            className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-full font-mono text-3xl font-semibold tabular-nums ${levelTone(
-              feedback.level,
-            )}`}
-          >
-            {feedback.level}
-          </span>
-          <div className="min-w-0">
-            <p className="text-xs font-medium uppercase tracking-wide text-ink-500">
-              Arvioitu taso
+    <div className="flex flex-col gap-16">
+      {/* Score */}
+      <section
+        aria-labelledby="score-heading"
+        className="animate-rise rounded-lg border border-line bg-surface"
+      >
+        <div className="grid gap-10 p-6 sm:p-10 md:grid-cols-[220px_minmax(0,1fr)] md:gap-14">
+          <div>
+            <p className="label">Estimated level</p>
+            <p className="mt-3 flex items-baseline gap-2">
+              <span className="text-[96px] font-medium leading-[0.85] tracking-[-0.05em] tabular-nums text-ink-900">
+                {level}
+              </span>
+              <span className="text-2xl text-ink-300">/ 6</span>
             </p>
-            <p className="text-lg font-semibold text-ink-900">
-              {feedback.levelLabel}
+            <p
+              className={`mt-5 flex items-center gap-2 text-sm ${ok ? "text-success" : "text-warning"}`}
+            >
+              {ok ? <CheckGlyph /> : <span aria-hidden="true" className="font-semibold">!</span>}
+              {ok ? "Meets the intermediate level" : "Below the intermediate level"}
             </p>
           </div>
-          <div className="ml-auto flex gap-2">
-            <StatChip value={feedback.strengths.length} label="Vahvuutta" tone="success" />
-            <StatChip value={feedback.corrections.length} label="Korjausta" tone="accent" />
+
+          <div className="min-w-0">
+            <h2
+              id="score-heading"
+              lang="fi"
+              className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-ink-900"
+            >
+              {feedback.levelLabel}
+            </h2>
+            <LevelScale level={level} />
+            <p lang="fi" className="mt-8 max-w-[68ch] text-[17px] leading-[1.7] text-ink-700">
+              {feedback.overall}
+            </p>
           </div>
         </div>
-        <p className="mt-4 max-w-[72ch] leading-relaxed text-ink-900">
-          {feedback.overall}
-        </p>
-      </div>
 
-      {/* Before → after: the learner's own words next to the same answer
-          polished to YKI level 4. The glass fill on the right marks it as the
-          "improved" side. */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <section className="flex flex-col rounded-lg border border-line bg-surface p-5">
-          <Eyebrow>Mitä sanoit</Eyebrow>
-          <p className="mt-2 max-w-[62ch] leading-relaxed text-ink-900">
-            {diff ? (
-              <DiffText segments={diff.original} tone="removed" />
-            ) : (
-              transcript
-            )}
-          </p>
-        </section>
-
-        {feedback.polishedText?.trim() && (
-          <section className="glass flex flex-col rounded-lg p-5">
-            <Eyebrow accent>Viimeistelty versio</Eyebrow>
-            <p className="mt-2 max-w-[62ch] leading-relaxed text-ink-900">
-              {diff ? (
-                <DiffText segments={diff.polished} tone="added" />
-              ) : (
-                feedback.polishedText
-              )}
-            </p>
-            <p className="mt-3 border-t border-line pt-3 text-xs text-ink-500">
-              Sama sisältö ja tyyli, vain kieli hiottu YKI-tason 4 tasolle.
-            </p>
-          </section>
+        {audioUrl && (
+          <div className="flex flex-col gap-3 border-t border-line px-6 py-4 sm:flex-row sm:items-center sm:gap-6 sm:px-10">
+            <span className="label shrink-0">Your recording</span>
+            <div className="w-full sm:flex-1">
+              <AudioPlayer src={audioUrl} />
+            </div>
+          </div>
         )}
-      </div>
+      </section>
 
-      {/* Strengths + tips, paired */}
+      {/* What went well / what to improve */}
       {(feedback.strengths.length > 0 || feedback.tips.length > 0) && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-12 md:grid-cols-2 md:gap-16">
           {feedback.strengths.length > 0 && (
-            <section className="rounded-lg border border-line bg-surface p-5">
-              <Eyebrow>Vahvuudet</Eyebrow>
-              <ul className="mt-3 flex flex-col gap-2">
+            <section>
+              <SectionHeading>What went well</SectionHeading>
+              <ul lang="fi" className="mt-5 border-t border-line">
                 {feedback.strengths.map((s, i) => (
-                  <li key={i} className="flex gap-2 text-sm text-ink-900">
-                    <svg
-                      className="mt-0.5 shrink-0 text-success"
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.25"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M20 6 9 17l-5-5" />
-                    </svg>
+                  <li
+                    key={i}
+                    className="flex gap-4 border-b border-line py-4 text-[17px] leading-relaxed text-ink-900"
+                  >
+                    <span className="mt-1.5 text-success">
+                      <CheckGlyph />
+                    </span>
                     <span>{s}</span>
                   </li>
                 ))}
@@ -150,69 +117,122 @@ export default function FeedbackView({
           )}
 
           {feedback.tips.length > 0 && (
-            <section className="rounded-lg border border-line bg-surface p-5">
-              <Eyebrow>Vinkit ensi kertaa varten</Eyebrow>
-              <ul className="mt-3 flex flex-col gap-2 text-sm text-ink-700">
+            <section>
+              <SectionHeading>What to improve next</SectionHeading>
+              <ol lang="fi" className="mt-5 border-t border-line">
                 {feedback.tips.map((t, i) => (
-                  <li key={i} className="flex gap-2">
-                    <span className="text-accent-ink">→</span>
+                  <li
+                    key={i}
+                    className="flex gap-4 border-b border-line py-4 text-[17px] leading-relaxed text-ink-900"
+                  >
+                    <span className="w-4 shrink-0 pt-0.5 font-mono text-sm tabular-nums text-accent">
+                      {i + 1}
+                    </span>
                     <span>{t}</span>
                   </li>
                 ))}
-              </ul>
+              </ol>
             </section>
           )}
         </div>
       )}
 
-      {/* Corrections, two-up */}
+      {/* Before → after */}
+      <section aria-labelledby="compare-heading">
+        <SectionHeading id="compare-heading">Your answer, polished</SectionHeading>
+        <p className="mt-2 max-w-[60ch] text-[15px] text-ink-500">
+          Same content and style, with the language lifted to YKI level 4.
+          Changed words are underlined.
+        </p>
+        <div className="mt-6 grid grid-cols-1 overflow-hidden rounded-lg border border-line md:grid-cols-2">
+          <div className="bg-surface p-6 sm:p-8">
+            <p className="label">What you said</p>
+            <p lang="fi" className="mt-4 text-[17px] leading-[1.75] text-ink-700">
+              {diff ? <DiffText segments={diff.original} tone="removed" /> : transcript}
+            </p>
+          </div>
+
+          {feedback.polishedText?.trim() && (
+            <div className="border-t border-line bg-accent-soft/40 p-6 sm:p-8 md:border-t-0 md:border-l">
+              <p className="label !text-accent">Polished</p>
+              <p lang="fi" className="mt-4 text-[17px] leading-[1.75] text-ink-900">
+                {diff ? (
+                  <DiffText segments={diff.polished} tone="added" />
+                ) : (
+                  feedback.polishedText
+                )}
+              </p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Corrections */}
       {feedback.corrections.length > 0 && (
-        <section>
-          <Eyebrow>Korjaukset</Eyebrow>
-          <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <section aria-labelledby="corrections-heading">
+          <SectionHeading id="corrections-heading" count={feedback.corrections.length}>
+            Corrections
+          </SectionHeading>
+          <ol className="mt-5 border-t border-line">
             {feedback.corrections.map((c, i) => (
               <li
                 key={i}
-                className="rounded-lg border border-line bg-surface p-4"
+                className="grid grid-cols-[28px_minmax(0,1fr)] gap-x-4 border-b border-line py-5 md:grid-cols-[28px_minmax(0,1fr)_minmax(0,1.2fr)] md:gap-x-10"
               >
-                <div className="flex flex-col gap-1 text-sm">
-                  <span className="text-danger line-through decoration-danger/50">
+                <span className="pt-0.5 font-mono text-sm tabular-nums text-ink-300">
+                  {i + 1}
+                </span>
+                <div lang="fi" className="text-[17px] leading-relaxed">
+                  <span className="text-ink-500 line-through decoration-danger/60">
                     {c.original}
                   </span>
-                  <span className="font-medium text-success">
+                  <span className="block font-medium text-ink-900">
+                    <span className="mr-2 text-ink-300" aria-label="becomes">
+                      →
+                    </span>
                     {c.corrected}
                   </span>
                 </div>
-                <p className="mt-2 text-sm text-ink-700">{c.explanation}</p>
+                <p
+                  lang="fi"
+                  className="col-start-2 mt-2 text-[15px] leading-relaxed text-ink-500 md:col-start-3 md:mt-0"
+                >
+                  {c.explanation}
+                </p>
               </li>
             ))}
-          </ul>
+          </ol>
         </section>
       )}
 
-      {/* Model answer — a fresh example, secondary to the polished version
-          above, so it's collapsed by default to keep the dashboard compact. */}
+      {/* Model answer — collapsed by default. */}
       {feedback.improvedAnswer?.trim() && (
-        <details className="group glass rounded-lg">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">
-            <span className="text-xs font-semibold uppercase tracking-wide text-ink-500">
-              Malliesimerkki
+        <details className="group border-y border-line">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden">
+            <span>
+              <span className="block text-xl font-medium tracking-[-0.01em] text-ink-900">
+                Model answer
+              </span>
+              <span className="mt-1 block text-[15px] text-ink-500">
+                A fresh example answer at the intermediate level.
+              </span>
             </span>
-            <svg
-              className="shrink-0 text-ink-500 transition-transform duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-open:rotate-180"
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="m6 9 6 6 6-6" />
-            </svg>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line text-ink-500 transition-transform duration-200 ease-out group-open:rotate-45">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </span>
           </summary>
-          <p className="max-w-[72ch] px-5 pb-5 leading-relaxed text-ink-900">
+          <p lang="fi" className="max-w-[68ch] pb-8 text-[17px] leading-[1.75] text-ink-700">
             {feedback.improvedAnswer}
           </p>
         </details>
@@ -223,48 +243,78 @@ export default function FeedbackView({
   );
 }
 
-// A small uppercase section label — the dashboard's consistent card eyebrow.
-export function Eyebrow({
+// The 1–6 YKI scale with the learner's level filled in and the three bands
+// (perustaso / keskitaso / ylin taso) labelled underneath.
+function LevelScale({ level }: { level: number }) {
+  return (
+    <div className="mt-6 max-w-lg" aria-label={`Level ${level} on a scale of 1 to 6`} role="img">
+      <div className="grid grid-cols-6 gap-1">
+        {[1, 2, 3, 4, 5, 6].map((n) => (
+          <div key={n}>
+            <span
+              className={`block h-1 rounded-full ${n <= level ? "bg-accent" : "bg-line"}`}
+            />
+            <span
+              className={`mt-2 block text-xs tabular-nums ${
+                n === level ? "font-medium text-ink-900" : "text-ink-300"
+              }`}
+            >
+              {n}
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="mt-2 grid grid-cols-3 gap-1 text-xs">
+        {BANDS.map((b) => (
+          <span
+            key={b.label}
+            className={b.levels.includes(level) ? "text-ink-700" : "text-ink-300"}
+          >
+            {b.label}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function SectionHeading({
   children,
-  accent = false,
+  count,
+  id,
 }: {
   children: ReactNode;
-  accent?: boolean;
+  count?: number;
+  id?: string;
 }) {
   return (
     <h3
-      className={`text-xs font-semibold uppercase tracking-wide ${
-        accent ? "text-accent-ink" : "text-ink-500"
-      }`}
+      id={id}
+      className="flex items-baseline gap-3 text-xl font-medium tracking-[-0.01em] text-ink-900"
     >
       {children}
+      {count !== undefined && (
+        <span className="text-sm font-normal tabular-nums text-ink-300">{count}</span>
+      )}
     </h3>
   );
 }
 
-// A compact count chip for the hero (strengths / corrections at a glance).
-function StatChip({
-  value,
-  label,
-  tone,
-}: {
-  value: number;
-  label: string;
-  tone: "success" | "accent";
-}) {
+function CheckGlyph() {
   return (
-    <div className="flex flex-col items-center rounded-md border border-line bg-surface/60 px-3 py-1.5 text-center">
-      <span
-        className={`font-mono text-lg font-semibold leading-none tabular-nums ${
-          tone === "success" ? "text-success" : "text-accent-ink"
-        }`}
-      >
-        {value}
-      </span>
-      <span className="mt-1 text-[10px] font-medium uppercase tracking-wide text-ink-500">
-        {label}
-      </span>
-    </div>
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.25"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M20 6 9 17l-5-5" />
+    </svg>
   );
 }
 
@@ -335,9 +385,8 @@ function diffWords(a: string, b: string): WordDiff {
   return { original, polished };
 }
 
-// Renders diff segments inline, emphasising the changed words. "removed" (in the
-// original) gets a danger underline; "added" (in the polished version) gets a
-// bold accent underline so what improved is unmistakable.
+// Renders diff segments inline. "removed" (in the original) gets a thin danger
+// underline; "added" (in the polished version) gets an accent underline.
 function DiffText({
   segments,
   tone,
@@ -347,18 +396,14 @@ function DiffText({
 }) {
   const changedClass =
     tone === "removed"
-      ? "underline decoration-danger decoration-2 underline-offset-2"
-      : "font-semibold text-accent-ink underline decoration-accent decoration-2 underline-offset-2";
+      ? "underline decoration-danger/70 decoration-1 underline-offset-[5px]"
+      : "font-medium text-accent underline decoration-accent/50 decoration-1 underline-offset-[5px]";
 
   return (
     <>
       {segments.map((seg, i) => (
         <span key={i}>
-          {seg.changed ? (
-            <span className={changedClass}>{seg.text}</span>
-          ) : (
-            seg.text
-          )}
+          {seg.changed ? <span className={changedClass}>{seg.text}</span> : seg.text}
           {i < segments.length - 1 ? " " : ""}
         </span>
       ))}

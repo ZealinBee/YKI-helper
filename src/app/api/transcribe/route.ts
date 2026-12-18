@@ -1,9 +1,16 @@
 // Speech-to-text: takes the user's recorded audio and transcribes it as Finnish
 // using ElevenLabs' Scribe model. The API key stays server-side.
 
+import { requirePracticeAccess } from "@/lib/practice-access";
+
 const ELEVEN_LABS_STT_URL = "https://api.elevenlabs.io/v1/speech-to-text";
 
 export async function POST(request: Request) {
+  // Checked here too (not only in /api/evaluate) so users over the free limit
+  // don't spend a transcription before being turned away.
+  const access = await requirePracticeAccess(request);
+  if ("denied" in access) return access.denied;
+
   const apiKey = process.env.ELEVEN_LABS_API_KEY;
   if (!apiKey) {
     return Response.json(
