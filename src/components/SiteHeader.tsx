@@ -5,6 +5,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import AccountMenu from "@/components/AccountMenu";
 import { LogoMark } from "@/components/Logo";
 import { container } from "@/components/ui";
 
@@ -57,6 +58,7 @@ export default function SiteHeader() {
               </Link>
             );
           })}
+          <AccountMenu />
         </nav>
       </div>
     </header>

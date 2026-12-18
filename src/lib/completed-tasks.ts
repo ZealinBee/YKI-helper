@@ -9,7 +9,7 @@ export interface CompletedTasksState {
   done: Record<string, number>;
 }
 
-const STORAGE_KEY = "yki-helper:completed-tasks";
+export const STORAGE_KEY = "yki-helper:completed-tasks";
 
 // Stable references: the same object is returned every render until the data
 // actually changes, which is what useSyncExternalStore requires.

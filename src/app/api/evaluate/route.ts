@@ -138,11 +138,11 @@ async function rate(task: TaskInfo, transcript: string): Promise<Response> {
   const client = new Anthropic();
 
   const response = await client.messages.create({
-    model: "claude-haiku-4-5",
+    model: "claude-haiku-5-5",
     // The feedback JSON (strengths, per-error corrections, a model answer, tips)
     // can get long in Finnish; keep headroom so improvedAnswer/tips near the end
     // of the tool call aren't cut off mid-generation.
-    max_tokens: 4096,
+    max_tokens: 8192,
     system: SYSTEM_PROMPT,
     tools: [
       {
@@ -150,6 +150,11 @@ async function rate(task: TaskInfo, transcript: string): Promise<Response> {
         description:
           "Anna opiskelijalle jäsennelty arvio ja palaute puhesuorituksesta.",
         input_schema: FEEDBACK_SCHEMA,
+        // Constrained decoding: the tool input is guaranteed to match the
+        // schema. Without it Haiku occasionally emitted malformed calls (e.g.
+        // `strengths` as one string with leaked `<parameter name="item">`
+        // markup, and `polishedText` missing entirely).
+        strict: true,
       },
     ],
     tool_choice: { type: "tool", name: "anna_palaute" },
@@ -169,6 +174,10 @@ Arvioi vastaus ja anna palaute.`,
       },
     ],
   });
+
+  if (response.stop_reason === "max_tokens") {
+    console.warn("evaluate: feedback hit max_tokens; tool input may be incomplete");
+  }
 
   const block = response.content.find((b) => b.type === "tool_use");
   if (!block || block.type !== "tool_use") {

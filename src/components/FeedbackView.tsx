@@ -141,10 +141,15 @@ export default function FeedbackView({
       <section aria-labelledby="compare-heading">
         <SectionHeading id="compare-heading">Your answer, polished</SectionHeading>
         <p className="mt-2 max-w-[60ch] text-[15px] text-ink-500">
-          Same content and style, with the language lifted to YKI level 4.
-          Changed words are underlined.
+          {diff
+            ? "Same content and style, with the language lifted to YKI level 4. Changed words are underlined."
+            : "A polished version wasn't generated for this answer. Your transcript is below."}
         </p>
-        <div className="mt-6 grid grid-cols-1 overflow-hidden rounded-lg border border-line md:grid-cols-2">
+        <div
+          className={`mt-6 grid grid-cols-1 overflow-hidden rounded-lg border border-line ${
+            diff ? "md:grid-cols-2" : ""
+          }`}
+        >
           <div className="bg-surface p-6 sm:p-8">
             <p className="label">What you said</p>
             <p lang="fi" className="mt-4 text-[17px] leading-[1.75] text-ink-700">

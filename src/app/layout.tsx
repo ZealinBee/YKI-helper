@@ -13,6 +13,7 @@ import {
   absoluteUrl,
 } from "@/lib/site";
 import { LEGAL } from "@/lib/legal";
+import { importScript } from "@/lib/legacy-migration";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -100,6 +101,8 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
+        {/* Merges progress handed off from the old domain before hydration. */}
+        <script dangerouslySetInnerHTML={{ __html: importScript }} />
         <JsonLd data={siteJsonLd} />
         <SiteHeader />
         {children}

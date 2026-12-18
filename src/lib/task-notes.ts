@@ -3,7 +3,7 @@
 // Storage can be blocked (private mode, quota), so every access is guarded and
 // the notes simply stop persisting rather than breaking the page.
 
-const STORAGE_KEY = "yki-helper:task-notes";
+export const STORAGE_KEY = "yki-helper:task-notes";
 
 function readAll(): Record<string, string> {
   if (typeof window === "undefined") return {};
