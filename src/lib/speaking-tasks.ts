@@ -35,6 +35,21 @@ export interface SpeakingTask {
 
 // --- AI evaluation result (shared with /api/evaluate and the speaking UI) ---
 
+/**
+ * What kind of mistake a correction fixes. Set by the evaluator since the
+ * statistics page was added; older saved corrections don't have it and are
+ * classified from their explanation instead (see src/lib/mistakes.ts).
+ */
+export type MistakeType =
+  | "case"
+  | "verb"
+  | "word_form"
+  | "agreement"
+  | "word_order"
+  | "word_choice"
+  | "structure"
+  | "other";
+
 export interface Correction {
   /** What the learner said (verbatim fragment). */
   original: string;
@@ -42,6 +57,20 @@ export interface Correction {
   corrected: string;
   /** A short, clear explanation of the fix, in simple Finnish. */
   explanation: string;
+  /** Kind of mistake. Missing on sessions rated before it was added. */
+  type?: MistakeType;
+}
+
+/** Per-skill sub-scores on the YKI 1–6 scale. */
+export interface Criteria {
+  /** Sujuvuus: flow, pace, hesitation, length of answer. */
+  fluency: number;
+  /** Sanasto: range and precision of vocabulary. */
+  vocabulary: number;
+  /** Kielioppi: grammatical accuracy. */
+  grammar: number;
+  /** Tehtävänanto: how fully and relevantly the task was answered. */
+  task: number;
 }
 
 export interface Feedback {
@@ -65,6 +94,8 @@ export interface Feedback {
   improvedAnswer: string;
   /** A few actionable tips for next time. */
   tips: string[];
+  /** Sub-scores per skill. Missing on sessions rated before it was added. */
+  criteria?: Criteria;
 }
 
 export const CATEGORY_ORDER: TaskCategory[] = [

@@ -9,6 +9,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { dailyLimitReached, getPracticeSubject } from "@/lib/practice-access";
+import { MISTAKE_TYPES } from "@/lib/mistakes";
 import { CATEGORY_LABELS, getTask, type SpeakingTask } from "@/lib/speaking-tasks";
 import { reservePractice } from "@/lib/usage";
 
@@ -56,8 +57,14 @@ const FEEDBACK_SCHEMA = {
             description:
               "Lyhyt selitys selkeällä suomella. Jos kyse on sanavalinnasta, kerro miksi ehdotettu sana on parempi.",
           },
+          type: {
+            type: "string",
+            enum: [...MISTAKE_TYPES],
+            description:
+              "Virheen tyyppi: case = sijamuoto (esim. partitiivi, genetiivi, paikallissijat, objektin sija); verb = verbin muoto (aikamuoto, persoonamuoto, modus, passiivi, kieltomuoto, infinitiivi, verbin rektio); word_form = sanan taivutus tai muodostus (astevaihtelu, vartalo, monikon muodostus, possessiivisuffiksi); agreement = kongruenssi (subjektin ja verbin tai attribuutin ja pääsanan yhteensopivuus); word_order = sanajärjestys; word_choice = väärä tai epäluonteva sana tai ilmaus; structure = lauserakenne (puuttuva tai ylimääräinen sana, konjunktio, sivulause); other = muu.",
+          },
         },
-        required: ["original", "corrected", "explanation"],
+        required: ["original", "corrected", "explanation", "type"],
         additionalProperties: false,
       },
     },
@@ -75,6 +82,35 @@ const FEEDBACK_SCHEMA = {
       items: { type: "string" },
       description: "Muutama vinkki seuraavaa kertaa varten.",
     },
+    criteria: {
+      type: "object",
+      description:
+        "Osa-alueittaiset arviot YKI-asteikolla 1–6. Arvioi jokainen osa-alue erikseen; ne voivat poiketa kokonaistasosta.",
+      properties: {
+        fluency: {
+          type: "integer",
+          enum: [1, 2, 3, 4, 5, 6],
+          description: "Sujuvuus: puheen eteneminen, vastauksen pituus ja yhtenäisyys.",
+        },
+        vocabulary: {
+          type: "integer",
+          enum: [1, 2, 3, 4, 5, 6],
+          description: "Sanasto: sanaston laajuus ja tarkkuus.",
+        },
+        grammar: {
+          type: "integer",
+          enum: [1, 2, 3, 4, 5, 6],
+          description: "Kielioppi: rakenteiden hallinta ja virheettömyys.",
+        },
+        task: {
+          type: "integer",
+          enum: [1, 2, 3, 4, 5, 6],
+          description: "Tehtävänanto: vastaako puhe tehtävään kattavasti ja asiaankuuluvasti.",
+        },
+      },
+      required: ["fluency", "vocabulary", "grammar", "task"],
+      additionalProperties: false,
+    },
   },
   required: [
     "level",
@@ -85,6 +121,7 @@ const FEEDBACK_SCHEMA = {
     "polishedText",
     "improvedAnswer",
     "tips",
+    "criteria",
   ],
   additionalProperties: false,
 };
@@ -99,6 +136,7 @@ const SYSTEM_PROMPT = `Olet ystävällinen ja kannustava YKI-tutkinnon (Yleinen 
 - Anna kentässä polishedText opiskelijan OMA vastaus viimeisteltynä: säilytä sama sisältö, tyyli, sävy ja rakenne, mutta korjaa kielioppivirheet ja hio kieli sujuvaksi, hyväksi YKI-tason 4 vastaukseksi. Älä muuta tekstiä paljon — älä lisää uusia ajatuksia äläkä muuta puhetyyliä, vaan paranna vain kieltä. Säilytä puhekieliset muodot sellaisenaan. Tämä ei ole uusi mallivastaus vaan opiskelijan oma teksti korjattuna.
 - Anna malliesimerkki, joka on keskitasoa (B1–B2) — ei liian vaikea. Sen tulee vastata samaan tehtävänantoon.
 - Ole rehellinen mutta rohkaiseva. Jos vastaus on hyvin lyhyt tai ei liity aiheeseen, sano se ystävällisesti ja neuvo, miten sitä voi laajentaa.
+- Merkitse jokaiselle korjaukselle virheen tyyppi (type) ja anna osa-alueittaiset arviot (criteria).
 - Kutsu aina työkalua anna_palaute ja anna palaute sen kautta.`;
 
 export async function POST(request: Request) {

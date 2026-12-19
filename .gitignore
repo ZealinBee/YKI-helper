@@ -45,3 +45,5 @@ next-env.d.ts
 # speech-to-text comparison (scripts/stt-compare.mjs)
 stt-samples/
 stt-compare-*.json
+
+yki-teachers.csv

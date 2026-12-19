@@ -1017,9 +1017,6 @@ function TaskPrompt({
         {task.prompt}
       </p>
 
-      {/* Right under the prompt so the notes stay in view while speaking. */}
-      {!compact && notes}
-
       {!compact && task.hints && task.hints.length > 0 && (
         <div className="mt-12 border-t border-line pt-6">
           <p className="label">Ideas to cover</p>
@@ -1038,6 +1035,9 @@ function TaskPrompt({
           </ol>
         </div>
       )}
+
+      {/* After the ideas, so you read them first and then jot notes on them. */}
+      {!compact && notes}
 
       {!compact && (
         <dl className="mt-10 grid max-w-md grid-cols-2 gap-6 border-t border-line pt-6">
