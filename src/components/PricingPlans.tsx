@@ -33,6 +33,7 @@ const FEATURES = [
   "YKI level, corrections and a model answer every time",
   "Practise every task type, as often as you like",
   "Progress statistics: mistake types, skills and levels per task type",
+  "Full mock exams in the real test's format, with an overall level",
 ];
 
 export default function PricingPlans({

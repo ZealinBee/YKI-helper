@@ -339,7 +339,7 @@ function ProLock({
 
 // The 1–6 YKI scale with the learner's level filled in and the three bands
 // (perustaso / keskitaso / ylin taso) labelled underneath.
-function LevelScale({ level }: { level: number }) {
+export function LevelScale({ level }: { level: number }) {
   return (
     <div className="mt-6 max-w-lg" aria-label={`Level ${level} on a scale of 1 to 6`} role="img">
       <div className="grid grid-cols-6 gap-1">
@@ -373,7 +373,7 @@ function LevelScale({ level }: { level: number }) {
 }
 
 // Per-skill sub-scores, shown under the summary when the evaluator gave them.
-function CriteriaRow({ criteria }: { criteria: Criteria }) {
+export function CriteriaRow({ criteria }: { criteria: Criteria }) {
   return (
     <dl className="mt-8 grid max-w-lg grid-cols-2 gap-x-8 gap-y-4 border-t border-line pt-6 sm:grid-cols-4">
       {CRITERIA_LABELS.map(([key, label]) => {

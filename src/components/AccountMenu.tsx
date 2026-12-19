@@ -92,6 +92,14 @@ export default function AccountMenu() {
           >
             Statistics
           </Link>
+          <Link
+            href="/mock-exam"
+            role="menuitem"
+            onClick={() => setOpen(false)}
+            className="flex h-10 w-full items-center rounded-[var(--radius-sm)] px-3 text-left text-sm font-medium text-ink-700 transition-colors duration-150 ease-out hover:bg-bg-subtle hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            Mock exam
+          </Link>
           <button
             type="button"
             role="menuitem"

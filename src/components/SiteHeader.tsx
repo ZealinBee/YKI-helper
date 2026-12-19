@@ -13,6 +13,8 @@ const NAV = [
   { href: "/speaking", label: "Practice" },
   // Hidden on phones, where the bar has no room; the footer links it too.
   { href: "/yki-speaking-test", label: "Guide", className: "max-sm:hidden" },
+  // Phones reach it from the account menu and the history page.
+  { href: "/mock-exam", label: "Mock exam", className: "max-sm:hidden" },
   { href: "/speaking/history", label: "History" },
   // Phones reach it from the account menu and the history page.
   { href: "/stats", label: "Stats", className: "max-sm:hidden" },
