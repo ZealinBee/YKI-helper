@@ -14,6 +14,8 @@ const NAV = [
   // Hidden on phones, where the bar has no room; the footer links it too.
   { href: "/yki-speaking-test", label: "Guide", className: "max-sm:hidden" },
   { href: "/speaking/history", label: "History" },
+  // Phones reach it from the account menu and the history page.
+  { href: "/stats", label: "Stats", className: "max-sm:hidden" },
 ] as const;
 
 // "Practice" covers the task-type hubs and task pages too, but not history.
@@ -29,18 +31,21 @@ export default function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-bg/95 backdrop-blur-sm supports-[backdrop-filter]:bg-bg/85">
-      <div className={`${container} flex h-16 items-center justify-between gap-6`}>
+      <div className={`${container} flex h-16 items-center justify-between gap-4`}>
         <Link
           href="/speaking"
-          className="flex items-center gap-3 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-4 focus-visible:ring-offset-bg"
+          className="flex shrink-0 items-center gap-2.5 rounded-sm sm:gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-4 focus-visible:ring-offset-bg"
         >
           <LogoMark size={28} />
+          {/* Phones get the short name (the tiniest only the mark) so the nav and
+              Sign in fit on one line. */}
           <span className="whitespace-nowrap text-[15px] font-semibold tracking-[-0.01em] text-ink-900">
-            YKI Speaking Practice
+            <span className="max-[359px]:sr-only sm:hidden">YKI Speak</span>
+            <span className="max-sm:hidden">YKI Speaking Practice</span>
           </span>
         </Link>
 
-        <nav aria-label="Main" className="flex items-center gap-6 sm:gap-8">
+        <nav aria-label="Main" className="flex items-center gap-4 sm:gap-8">
           {NAV.map((item) => {
             const active = isActive(item.href, pathname);
             return (

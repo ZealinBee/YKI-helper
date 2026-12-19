@@ -4,13 +4,14 @@
 // the browser and, for signed-in learners, on their account so the transcript
 // and feedback follow them across devices (see src/lib/recordings.ts). The
 // recording itself stays on the device it was made on. Here the learner browses
-// past attempts, plays their own recording back, and re-reads the full AI
-// feedback with all corrections.
+// past attempts, plays their own recording back, and re-reads the AI
+// feedback (in full on Pro; the free plan sees the first few corrections).
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import FeedbackView from "@/components/FeedbackView";
-import { btnPrimary, container, linkQuiet } from "@/components/ui";
+import { usePracticeUsage } from "@/components/UsageNotice";
+import { btnPrimary, btnText, container, linkQuiet } from "@/components/ui";
 import { useSession } from "@/lib/auth-client";
 import {
   deleteSession,
@@ -152,6 +153,9 @@ export default function SpeakingHistory() {
                   ? " Your feedback is saved to your account and follows you to any device. Recordings stay on the device you made them on."
                   : " Sessions are stored only in this browser. Sign in to keep them on your account and see them on any device."}
             </p>
+            <Link href="/stats" className={`${btnText} mt-4`}>
+              See your statistics <span aria-hidden="true">→</span>
+            </Link>
           </div>
           <div className="mt-14">
             <HistoryList
@@ -344,6 +348,7 @@ function ReviewView({
   onBack: () => void;
   onDelete: () => void;
 }) {
+  const { usage } = usePracticeUsage();
   return (
     <div>
       <button type="button" onClick={onBack} className={linkQuiet}>
@@ -393,6 +398,7 @@ function ReviewView({
           feedback={recording.feedback}
           transcript={recording.transcript}
           audioUrl={audioUrl}
+          locked={usage ? !usage.pro : false}
           footer={
             <div className="flex flex-col-reverse gap-3 border-t border-line pt-8 sm:flex-row sm:items-center sm:justify-between">
               <button

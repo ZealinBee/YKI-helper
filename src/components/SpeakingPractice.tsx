@@ -388,6 +388,7 @@ export default function SpeakingPractice({
           onNext={chooseNext}
           backHref={`${categoryPath(task.category)}#tasks`}
           notice={<UsageNotice usage={usage} />}
+          locked={usage ? !usage.pro : false}
           isDone={Boolean(done[task.id])}
           onToggleDone={() => toggleDone(task)}
         />
@@ -721,7 +722,7 @@ function TaskBrowser({
               )}
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              <label className="relative flex-1 md:w-60 md:flex-none">
+              <label className="relative basis-full md:w-60 md:basis-auto md:flex-none">
                 <span className="sr-only">Search topics</span>
                 <SearchIcon
                   size={16}
@@ -747,7 +748,7 @@ function TaskBrowser({
               <button
                 type="button"
                 onClick={() => onRandom(inCategory)}
-                className={btnSmall}
+                className={`${btnSmall} ml-auto md:ml-0`}
               >
                 Random topic
               </button>
@@ -877,6 +878,7 @@ function PracticeView({
   notice,
   isDone,
   onToggleDone,
+  locked,
 }: {
   task: SpeakingTask;
   phase: Phase;
@@ -896,6 +898,8 @@ function PracticeView({
   notice: React.ReactNode;
   isDone: boolean;
   onToggleDone: () => void;
+  /** Free plan: show only part of the feedback (see FeedbackView). */
+  locked: boolean;
 }) {
   const showResult = phase === "result" && feedback;
 
@@ -903,7 +907,9 @@ function PracticeView({
     <div className={`${container} pt-8 pb-20 sm:pt-10 ${showResult ? "" : "max-lg:pb-36"}`}>
       <Link href={backHref} className={linkQuiet}>
         <ArrowLeft size={16} />
-        All <span lang="fi">{CATEGORY_LABELS[task.category]}</span> tasks
+        <span>
+          All <span lang="fi">{CATEGORY_LABELS[task.category]}</span> tasks
+        </span>
       </Link>
 
       {showResult ? null : notice}
@@ -916,6 +922,7 @@ function PracticeView({
               feedback={feedback}
               transcript={transcript}
               audioUrl={recordingUrl}
+              locked={locked}
               footer={
                 <div className="flex flex-col gap-4 border-t border-line pt-8 sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-sm text-ink-500">Saved to your history.</p>
@@ -983,7 +990,7 @@ function TaskPrompt({
 }) {
   return (
     <article className="animate-rise">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <p className="label">
           <span lang="fi">{CATEGORY_LABELS[task.category]}</span>
           <span className="mx-2 text-ink-300">·</span>

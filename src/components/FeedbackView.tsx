@@ -10,13 +10,27 @@
 // spacing, colour only where it carries meaning.
 
 import type { ReactNode } from "react";
+import Link from "next/link";
 import AudioPlayer from "@/components/AudioPlayer";
-import type { Feedback } from "@/lib/speaking-tasks";
+import { btnPrimary } from "@/components/ui";
+import { MISTAKE_INFO } from "@/lib/mistakes";
+import { PRO_PRICES } from "@/lib/site";
+import type { Correction, Criteria, Feedback } from "@/lib/speaking-tasks";
+
+const CRITERIA_LABELS: [keyof Criteria, string][] = [
+  ["fluency", "Fluency"],
+  ["vocabulary", "Vocabulary"],
+  ["grammar", "Grammar"],
+  ["task", "Task completion"],
+];
 
 // Level 3+ meets keskitaso (a pass). Colour is always paired with text.
 function passes(level: number) {
   return level >= 3;
 }
+
+/** Corrections shown on the free plan; the rest (and the polished answer) need Pro. */
+const FREE_CORRECTIONS = 3;
 
 const BANDS = [
   { label: "Basic", levels: [1, 2] },
@@ -29,6 +43,7 @@ export default function FeedbackView({
   transcript,
   audioUrl,
   footer,
+  locked = false,
 }: {
   feedback: Feedback;
   transcript: string;
@@ -36,6 +51,12 @@ export default function FeedbackView({
   audioUrl?: string | null;
   /** Mode-specific action buttons rendered at the bottom. */
   footer?: ReactNode;
+  /**
+   * Free plan: hide the polished answer and all but the first few corrections
+   * behind a Pro prompt. The full feedback is still saved, so upgrading
+   * unlocks past sessions too.
+   */
+  locked?: boolean;
 }) {
   // Word-level diff so the before/after columns highlight exactly what the
   // polish changed. Null when there's no polished text to compare against.
@@ -44,6 +65,10 @@ export default function FeedbackView({
     : null;
   const level = Math.min(6, Math.max(1, Math.round(feedback.level)));
   const ok = passes(level);
+  const shownCorrections = locked
+    ? feedback.corrections.slice(0, FREE_CORRECTIONS)
+    : feedback.corrections;
+  const hiddenCorrections = feedback.corrections.slice(shownCorrections.length);
 
   return (
     <div className="flex flex-col gap-16">
@@ -81,6 +106,7 @@ export default function FeedbackView({
             <p lang="fi" className="mt-8 max-w-[68ch] text-[17px] leading-[1.7] text-ink-700">
               {feedback.overall}
             </p>
+            {feedback.criteria ? <CriteriaRow criteria={feedback.criteria} /> : null}
           </div>
         </div>
 
@@ -160,13 +186,24 @@ export default function FeedbackView({
           {feedback.polishedText?.trim() && (
             <div className="border-t border-line bg-accent-soft/40 p-6 sm:p-8 md:border-t-0 md:border-l">
               <p className="label !text-accent">Polished</p>
-              <p lang="fi" className="mt-4 text-[17px] leading-[1.75] text-ink-900">
-                {diff ? (
-                  <DiffText segments={diff.polished} tone="added" />
-                ) : (
-                  feedback.polishedText
-                )}
-              </p>
+              {locked ? (
+                <ProLock
+                  title="See your answer polished"
+                  body="Pro rewrites your own answer at YKI level 4 and underlines every change."
+                >
+                  <p lang="fi" className="mt-4 text-[17px] leading-[1.75] text-ink-900">
+                    {feedback.polishedText}
+                  </p>
+                </ProLock>
+              ) : (
+                <p lang="fi" className="mt-4 text-[17px] leading-[1.75] text-ink-900">
+                  {diff ? (
+                    <DiffText segments={diff.polished} tone="added" />
+                  ) : (
+                    feedback.polishedText
+                  )}
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -179,34 +216,22 @@ export default function FeedbackView({
             Corrections
           </SectionHeading>
           <ol className="mt-5 border-t border-line">
-            {feedback.corrections.map((c, i) => (
-              <li
-                key={i}
-                className="grid grid-cols-[28px_minmax(0,1fr)] gap-x-4 border-b border-line py-5 md:grid-cols-[28px_minmax(0,1fr)_minmax(0,1.2fr)] md:gap-x-10"
-              >
-                <span className="pt-0.5 font-mono text-sm tabular-nums text-ink-300">
-                  {i + 1}
-                </span>
-                <div lang="fi" className="text-[17px] leading-relaxed">
-                  <span className="text-ink-500 line-through decoration-danger/60">
-                    {c.original}
-                  </span>
-                  <span className="block font-medium text-ink-900">
-                    <span className="mr-2 text-ink-300" aria-label="becomes">
-                      →
-                    </span>
-                    {c.corrected}
-                  </span>
-                </div>
-                <p
-                  lang="fi"
-                  className="col-start-2 mt-2 text-[15px] leading-relaxed text-ink-500 md:col-start-3 md:mt-0"
-                >
-                  {c.explanation}
-                </p>
-              </li>
+            {shownCorrections.map((c, i) => (
+              <CorrectionItem key={i} correction={c} n={i + 1} />
             ))}
           </ol>
+          {hiddenCorrections.length > 0 && (
+            <ProLock
+              title={`${hiddenCorrections.length} more correction${hiddenCorrections.length === 1 ? "" : "s"}`}
+              body="Pro shows every correction, with what to say instead and why."
+            >
+              <ol>
+                {hiddenCorrections.slice(0, 2).map((c, i) => (
+                  <CorrectionItem key={i} correction={c} n={shownCorrections.length + i + 1} />
+                ))}
+              </ol>
+            </ProLock>
+          )}
         </section>
       )}
 
@@ -248,6 +273,70 @@ export default function FeedbackView({
   );
 }
 
+function CorrectionItem({
+  correction: c,
+  n,
+}: {
+  correction: Correction;
+  n: number;
+}) {
+  return (
+    <li className="grid grid-cols-[28px_minmax(0,1fr)] gap-x-4 border-b border-line py-5 md:grid-cols-[28px_minmax(0,1fr)_minmax(0,1.2fr)] md:gap-x-10">
+      <span className="pt-0.5 font-mono text-sm tabular-nums text-ink-300">{n}</span>
+      <div lang="fi" className="text-[17px] leading-relaxed">
+        <span className="text-ink-500 line-through decoration-danger/60">{c.original}</span>
+        <span className="block font-medium text-ink-900">
+          <span className="mr-2 text-ink-300" aria-label="becomes">
+            →
+          </span>
+          {c.corrected}
+        </span>
+      </div>
+      <p className="col-start-2 mt-2 text-[15px] leading-relaxed text-ink-500 md:col-start-3 md:mt-0">
+        {c.type && MISTAKE_INFO[c.type] ? (
+          <span className="label mb-1 block">{MISTAKE_INFO[c.type].en}</span>
+        ) : null}
+        <span lang="fi">{c.explanation}</span>
+      </p>
+    </li>
+  );
+}
+
+// Pro-only content: the preview underneath is blurred, unreadable to screen
+// readers and not selectable, with an upgrade prompt laid over it.
+function ProLock({
+  title,
+  body,
+  children,
+}: {
+  title: string;
+  body: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="relative min-h-[280px]">
+      <div
+        aria-hidden="true"
+        inert
+        className="pointer-events-none select-none blur-[6px] [mask-image:linear-gradient(to_bottom,black_40%,transparent)]"
+      >
+        {children}
+      </div>
+      <div className="absolute inset-0 flex items-center justify-center p-4">
+        <div className="w-full max-w-sm rounded-lg border border-line bg-surface p-6 text-center">
+          <p className="label">Pro</p>
+          <p className="mt-2 text-[17px] font-medium text-ink-900">{title}</p>
+          <p className="mt-1.5 text-[15px] leading-relaxed text-ink-500">{body}</p>
+          <Link href="/pricing" className={`${btnPrimary} mt-5`}>
+            Get Pro
+          </Link>
+          <p className="mt-3 text-sm text-ink-500">From €{PRO_PRICES.monthly}/month.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // The 1–6 YKI scale with the learner's level filled in and the three bands
 // (perustaso / keskitaso / ylin taso) labelled underneath.
 function LevelScale({ level }: { level: number }) {
@@ -280,6 +369,26 @@ function LevelScale({ level }: { level: number }) {
         ))}
       </div>
     </div>
+  );
+}
+
+// Per-skill sub-scores, shown under the summary when the evaluator gave them.
+function CriteriaRow({ criteria }: { criteria: Criteria }) {
+  return (
+    <dl className="mt-8 grid max-w-lg grid-cols-2 gap-x-8 gap-y-4 border-t border-line pt-6 sm:grid-cols-4">
+      {CRITERIA_LABELS.map(([key, label]) => {
+        const v = Math.min(6, Math.max(1, Math.round(Number(criteria[key]) || 1)));
+        return (
+          <div key={key}>
+            <dt className="text-xs text-ink-500">{label}</dt>
+            <dd className="mt-1 text-xl font-medium tabular-nums text-ink-900">
+              {v}
+              <span className="text-sm font-normal text-ink-300"> / 6</span>
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
   );
 }
 

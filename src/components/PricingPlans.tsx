@@ -32,6 +32,7 @@ const FEATURES = [
   "Unlimited AI-rated answers (free: 2 a day)",
   "YKI level, corrections and a model answer every time",
   "Practise every task type, as often as you like",
+  "Progress statistics: mistake types, skills and levels per task type",
 ];
 
 export default function PricingPlans({
