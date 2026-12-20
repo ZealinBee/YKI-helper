@@ -164,6 +164,19 @@ function feedbackLanguage(value: unknown): Locale {
   return isLocale(value) && value in EXPLANATION_LANGUAGE ? value : "fi";
 }
 
+/**
+ * Repeats the feedback language at the end of the request. Stated only in a
+ * long Finnish system prompt, Haiku sometimes wrote the summary, strengths
+ * and tips in Finnish anyway and only the explanations in the asked language.
+ */
+function languageReminder(language: Locale): string {
+  const name = EXPLANATION_LANGUAGE[language];
+  if (!name) return "";
+  return `
+
+Palautekieli: ${name}. Kirjoita levelLabel, overall, jokainen strengths- ja tips-kohta sekä jokainen explanation kielellä ${name}, ei suomeksi. Vain original, corrected, polishedText ja improvedAnswer ovat suomeksi.`;
+}
+
 function systemPrompt(language: Locale): string {
   const name = EXPLANATION_LANGUAGE[language];
   if (!name) {
@@ -283,7 +296,7 @@ ${task.prompt}
 Opiskelijan vastaus (puheesta tekstiksi):
 "${transcript}"
 
-Arvioi vastaus ja anna palaute.`,
+Arvioi vastaus ja anna palaute.${languageReminder(language)}`,
       },
     ],
   });
