@@ -16,6 +16,8 @@
 // Prep and speaking times follow the exam's own timings where the official
 // example gives them; the rest use the exam's typical values per task type.
 
+import type { Locale } from "@/i18n/config";
+
 export type TaskCategory = "kerronta" | "mielipide" | "tilanne" | "puhelu";
 
 export interface SpeakingTask {
@@ -96,6 +98,13 @@ export interface Feedback {
   tips: string[];
   /** Sub-scores per skill. Missing on sessions rated before it was added. */
   criteria?: Criteria;
+  /**
+   * Language of levelLabel, overall, strengths, tips and the correction
+   * explanations (an interface locale, e.g. "ru"). Missing means Finnish, as
+   * on every session rated before explanations followed the interface
+   * language. The Finnish answer texts are always Finnish.
+   */
+  feedbackLanguage?: Locale;
 }
 
 export const CATEGORY_ORDER: TaskCategory[] = [

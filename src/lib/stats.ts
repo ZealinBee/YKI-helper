@@ -3,6 +3,7 @@
 // and is easy to reason about. Days, hours and weekdays are Helsinki time,
 // the same clock as the daily practice limit.
 
+import type { Locale } from "@/i18n/config";
 import { classifyCorrection, MISTAKE_TYPES } from "./mistakes";
 import {
   CATEGORY_ORDER,
@@ -37,6 +38,8 @@ export const CRITERIA_INFO: Record<CriterionKey, { en: string; fi: string }> = {
 
 /** Level 3+ meets keskitaso, the level the exam is usually taken for. */
 export const PASS_LEVEL = 3;
+/** Answers needed before the free-plan preview (StatsTeaser) says anything worth reading. */
+export const TEASER_MIN_SESSIONS = 2;
 /** Window of the rolling average drawn over the level trend. */
 const ROLLING_WINDOW = 5;
 /** Weeks shown in the activity calendar. */
@@ -138,6 +141,8 @@ export interface MistakeExample {
   original: string;
   corrected: string;
   explanation: string;
+  /** Language of `explanation`; missing means Finnish. */
+  explanationLanguage?: Locale;
   taskTitle: string;
   createdAt: number;
 }
@@ -239,7 +244,8 @@ export interface Activity {
   heatmap: ({ day: number; count: number } | null)[][];
   byWeekday: { weekday: number; count: number; avgLevel: number | null }[];
   byHour: { hour: number; count: number }[];
-  byDaypart: { label: string; hours: string; count: number; avgLevel: number | null }[];
+  /** `key` names the part of the day; the UI translates it (t.stats.activity.dayparts). */
+  byDaypart: { key: Daypart; hours: string; count: number; avgLevel: number | null }[];
 }
 
 // --- Computation ---
@@ -341,6 +347,7 @@ export function computeStats(input: StatSession[]): Stats | null {
         original: c.original,
         corrected: c.corrected,
         explanation: c.explanation,
+        explanationLanguage: s.feedback.feedbackLanguage,
         taskTitle: s.taskTitle,
         createdAt: s.createdAt,
       });
@@ -467,11 +474,13 @@ export function computeStats(input: StatSession[]): Stats | null {
   };
 }
 
-const DAYPARTS = [
-  { label: "Morning", hours: "5–12", from: 5, to: 12 },
-  { label: "Afternoon", hours: "12–17", from: 12, to: 17 },
-  { label: "Evening", hours: "17–22", from: 17, to: 22 },
-  { label: "Night", hours: "22–5", from: 22, to: 29 },
+export type Daypart = "morning" | "afternoon" | "evening" | "night";
+
+const DAYPARTS: { key: Daypart; hours: string; from: number; to: number }[] = [
+  { key: "morning", hours: "5–12", from: 5, to: 12 },
+  { key: "afternoon", hours: "12–17", from: 12, to: 17 },
+  { key: "evening", hours: "17–22", from: 17, to: 22 },
+  { key: "night", hours: "22–5", from: 22, to: 29 },
 ];
 
 export function computeActivity(sessions: StatSession[], now: number): Activity {
@@ -530,7 +539,7 @@ export function computeActivity(sessions: StatSession[], now: number): Activity 
     byWeekday: weekdayLevels.map((lv, weekday) => ({ weekday, count: lv.length, avgLevel: mean(lv) })),
     byHour: hourCounts.map((count, hour) => ({ hour, count })),
     byDaypart: DAYPARTS.map((p, i) => ({
-      label: p.label,
+      key: p.key,
       hours: p.hours,
       count: daypartLevels[i].length,
       avgLevel: mean(daypartLevels[i]),

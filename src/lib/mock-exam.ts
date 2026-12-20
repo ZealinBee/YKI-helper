@@ -24,41 +24,34 @@ import {
 
 export interface ExamSection {
   category: TaskCategory;
-  /** The part's name in the exam booklet. */
+  /**
+   * The part's name in the exam booklet. Its translated name and description
+   * are in the `mockExam` dictionary (t.mockExam.sections[category]).
+   */
   fi: string;
-  en: string;
   count: number;
-  description: string;
 }
 
 export const EXAM_SECTIONS: ExamSection[] = [
   {
     category: "kerronta",
     fi: "Kertominen",
-    en: "Narration",
     count: 1,
-    description: "Talk about a familiar topic on your own.",
   },
   {
     category: "puhelu",
     fi: "Keskustelut",
-    en: "Conversations",
     count: 2,
-    description: "Two simulated conversations, such as phone calls to sort out an errand.",
   },
   {
     category: "tilanne",
     fi: "Tilanteet",
-    en: "Situations",
     count: 5,
-    description: "React quickly to short everyday situations, about half a minute each.",
   },
   {
     category: "mielipide",
     fi: "Puheenvuoro",
-    en: "Opinion",
     count: 1,
-    description: "Give your opinion on a topic and justify it.",
   },
 ];
 

@@ -9,6 +9,7 @@
 // track, so keyboard and screen-reader seeking work for free.
 
 import { useEffect, useRef, useState } from "react";
+import { useI18n } from "@/i18n/client";
 
 const SPEEDS = [1, 0.75, 1.25];
 
@@ -19,12 +20,13 @@ function formatTime(totalSeconds: number): string {
 
 export default function AudioPlayer({
   src,
-  label = "Your recording",
+  label,
 }: {
   src: string;
-  /** Accessible name for the player. */
+  /** Accessible name for the player (defaults to "Your recording"). */
   label?: string;
 }) {
+  const { t, fmt } = useI18n();
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [current, setCurrent] = useState(0);
@@ -106,7 +108,7 @@ export default function AudioPlayer({
   const progress = duration > 0 ? Math.min(1, current / duration) : 0;
 
   return (
-    <div role="group" aria-label={label} className="flex w-full items-center gap-4">
+    <div role="group" aria-label={label ?? t.practice.player.label} className="flex w-full items-center gap-4">
       <audio
         ref={audioRef}
         src={src}
@@ -126,7 +128,7 @@ export default function AudioPlayer({
       <button
         type="button"
         onClick={toggle}
-        aria-label={playing ? "Pause" : "Play"}
+        aria-label={playing ? t.practice.player.pause : t.practice.player.play}
         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink-900 text-white transition-colors duration-150 hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
       >
         {playing ? (
@@ -141,13 +143,15 @@ export default function AudioPlayer({
         )}
       </button>
 
-      <span className="w-[5.5rem] shrink-0 text-sm tabular-nums text-ink-700">
+      <span dir="ltr" className="w-[5.5rem] shrink-0 text-sm tabular-nums text-ink-700 rtl:text-end">
         {formatTime(current)}
         <span className="text-ink-300"> / {formatTime(duration)}</span>
       </span>
 
-      {/* Drawn track; the range input on top handles pointer + keyboard. */}
-      <div className="relative flex h-10 min-w-0 flex-1 items-center">
+      {/* Drawn track; the range input on top handles pointer + keyboard.
+          Kept left-to-right in RTL languages, so the drawn fill, the knob and
+          the native range input always move the same way. */}
+      <div dir="ltr" className="relative flex h-10 min-w-0 flex-1 items-center">
         <input
           type="range"
           min={0}
@@ -156,8 +160,11 @@ export default function AudioPlayer({
           value={Math.min(current, duration || 0)}
           onChange={(e) => seek(Number(e.target.value))}
           disabled={!duration}
-          aria-label="Seek"
-          aria-valuetext={`${formatTime(current)} of ${formatTime(duration)}`}
+          aria-label={t.practice.player.seek}
+          aria-valuetext={fmt(t.practice.player.position, {
+            current: formatTime(current),
+            total: formatTime(duration),
+          })}
           className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 disabled:cursor-default"
         />
         <div className="relative h-0.5 w-full rounded-full bg-line">
@@ -179,8 +186,8 @@ export default function AudioPlayer({
       <button
         type="button"
         onClick={cycleSpeed}
-        aria-label={`Playback speed ${speed}×`}
-        title="Playback speed"
+        aria-label={fmt(t.practice.player.speedAria, { speed })}
+        title={t.practice.player.speed}
         className="h-8 w-12 shrink-0 rounded-md border border-line text-sm tabular-nums text-ink-700 transition-colors duration-150 hover:border-ink-300 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
         {speed}×

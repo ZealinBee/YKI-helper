@@ -1,25 +1,40 @@
 // Shared layout for legal documents: one readable column (66ch measure), a
-// short "plain English" summary card, then numbered sections.
+// short "plain English" summary card, then numbered sections. The documents
+// are English only: in other interface languages a short notice in that
+// language comes first, and the English text is marked lang="en" dir="ltr".
 
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { container } from "@/components/ui";
 import { LEGAL } from "@/lib/legal";
+import { getI18n } from "@/i18n/dictionary";
 
 export function LegalPage({
+  lang,
   title,
   intro,
   summary,
   children,
 }: {
+  /** The interface language (the route's [lang]). */
+  lang: string;
   title: string;
   intro: ReactNode;
   summary: string[];
   children: ReactNode;
 }) {
+  const { t, locale } = getI18n(lang);
   return (
     <main className={`${container} flex-1 py-12 sm:py-16`}>
-      <article className="mx-auto max-w-[720px]">
+      {locale === "en" ? null : (
+        <p
+          role="note"
+          className="mx-auto mb-8 max-w-[720px] rounded-[var(--radius-sm)] border border-line bg-surface px-4 py-3 text-sm text-ink-700"
+        >
+          {t.common.legalEnglishOnly}
+        </p>
+      )}
+      <article lang="en" dir="ltr" className="mx-auto max-w-[720px]">
         <header className="animate-rise">
           <p className="text-sm font-medium text-ink-500">
             Effective {LEGAL.effectiveDate}

@@ -3,8 +3,11 @@
 // Small, dependency-free charts for the statistics page. Flat and quiet per the
 // design system: hairline grid, ink-300 raw marks, one accent for the series
 // that matters, values in text tokens. Every chart has a hover/focus readout.
+// The plotting areas are always dir="ltr" (time runs left to right, the axes
+// don't mirror); legends and readouts around them follow the page direction.
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useI18n } from "@/i18n/client";
 
 function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null);
@@ -18,8 +21,6 @@ function useWidth<T extends HTMLElement>() {
   }, []);
   return [ref, width] as const;
 }
-
-const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Europe/Helsinki" });
 
 export interface SeriesPoint {
   createdAt: number;
@@ -54,6 +55,11 @@ export function SeriesChart({
   height?: number;
   ariaLabel: string;
 }) {
+  const { t, intl } = useI18n();
+  const shortDate = useMemo(
+    () => new Intl.DateTimeFormat(intl, { day: "numeric", month: "short", timeZone: "Europe/Helsinki" }),
+    [intl],
+  );
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
 
@@ -76,7 +82,7 @@ export function SeriesChart({
 
   return (
     <div>
-      <div ref={ref} className="relative" style={{ height }}>
+      <div ref={ref} dir="ltr" className="relative" style={{ height }}>
         {width > 0 && (
           <svg
             width={width}
@@ -147,14 +153,14 @@ export function SeriesChart({
         <div className="flex items-center gap-5 text-ink-500">
           <span className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-ink-300" aria-hidden="true" />
-            Each session
+            {t.stats.charts.eachSession}
           </span>
           <span className="flex items-center gap-2">
             <span className="h-0.5 w-4 rounded-full bg-accent" aria-hidden="true" />
             {rollingLabel}
           </span>
         </div>
-        <p className="text-right text-ink-500" aria-live="polite">
+        <p className="text-end text-ink-500" aria-live="polite">
           {active ? (
             <>
               <span className="text-ink-900">{shortDate.format(active.createdAt)}</span>
@@ -165,7 +171,7 @@ export function SeriesChart({
               {active.detail ? <span className="text-ink-500"> ({active.detail})</span> : null}
             </>
           ) : (
-            <span className="text-ink-300">Hover or tap the chart for details</span>
+            <span className="text-ink-300">{t.stats.charts.hoverChart}</span>
           )}
         </p>
       </div>
@@ -188,6 +194,7 @@ export function ColumnChart({
   /** Keys drawn in the accent; the rest are ink-300. Defaults to all accent. */
   highlight?: (key: string) => boolean;
 }) {
+  const { t } = useI18n();
   const [hover, setHover] = useState<number | null>(null);
   const max = Math.max(1, ...data.map((d) => d.value));
   const active = hover !== null ? data[hover] : null;
@@ -195,47 +202,50 @@ export function ColumnChart({
 
   return (
     <div>
-      <div role="img" aria-label={ariaLabel} className="flex items-end gap-[2px] border-b border-line" style={{ height }} onPointerLeave={() => setHover(null)}>
-        {data.map((d, i) => {
-          const pct = (d.value / max) * 100;
-          const lit = highlight ? highlight(d.key) : true;
-          return (
-            <button
-              key={d.key}
-              type="button"
-              aria-label={`${d.label}: ${d.value}`}
-              onPointerEnter={() => setHover(i)}
-              onFocus={() => setHover(i)}
-              onBlur={() => setHover(null)}
-              className="group relative flex h-full flex-1 items-end justify-center focus-visible:outline-none"
-            >
-              <span
-                className={`block w-full max-w-10 rounded-t-[4px] transition-colors duration-150 ${
-                  hover === i ? "bg-ink-900" : lit ? "bg-accent" : "bg-ink-300"
-                } group-focus-visible:ring-2 group-focus-visible:ring-accent group-focus-visible:ring-offset-2`}
-                style={{ height: d.value > 0 ? `max(${pct}%, 3px)` : 0 }}
-              />
-            </button>
-          );
-        })}
-      </div>
-      <div className="mt-2 flex gap-[2px]">
-        {data.map((d, i) => (
-          <span key={d.key} className="flex-1 text-center text-[11px] tabular-nums text-ink-500">
-            {!dense || i % 3 === 0 ? d.label : ""}
-          </span>
-        ))}
+      <div dir="ltr">
+        <div role="img" aria-label={ariaLabel} className="flex items-end gap-[2px] border-b border-line" style={{ height }} onPointerLeave={() => setHover(null)}>
+          {data.map((d, i) => {
+            const pct = (d.value / max) * 100;
+            const lit = highlight ? highlight(d.key) : true;
+            return (
+              <button
+                key={d.key}
+                type="button"
+                aria-label={`${d.label}: ${d.value}`}
+                onPointerEnter={() => setHover(i)}
+                onFocus={() => setHover(i)}
+                onBlur={() => setHover(null)}
+                className="group relative flex h-full flex-1 items-end justify-center focus-visible:outline-none"
+              >
+                <span
+                  className={`block w-full max-w-10 rounded-t-[4px] transition-colors duration-150 ${
+                    hover === i ? "bg-ink-900" : lit ? "bg-accent" : "bg-ink-300"
+                  } group-focus-visible:ring-2 group-focus-visible:ring-accent group-focus-visible:ring-offset-2`}
+                  style={{ height: d.value > 0 ? `max(${pct}%, 3px)` : 0 }}
+                />
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-2 flex gap-[2px]">
+          {data.map((d, i) => (
+            <span key={d.key} className="flex-1 text-center text-[11px] tabular-nums text-ink-500">
+              {!dense || i % 3 === 0 ? d.label : ""}
+            </span>
+          ))}
+        </div>
       </div>
       <p className="mt-3 min-h-5 text-sm text-ink-500" aria-live="polite">
-        {active ? active.readout : <span className="text-ink-300">{emptyHint ?? "Hover or tap a column for details"}</span>}
+        {active ? active.readout : <span className="text-ink-300">{emptyHint ?? t.stats.charts.hoverColumn}</span>}
       </p>
     </div>
   );
 }
 
-const dayLong = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-const monthShort = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" });
-const WEEKDAY_SHORT = ["Mon", "", "Wed", "", "Fri", "", "Sun"];
+/** Monday 1 January 2024, so day i of a week is MONDAY + i days. */
+const MONDAY = Date.UTC(2024, 0, 1);
+/** Rows of the calendar that get a weekday label (Mon, Wed, Fri, Sun). */
+const LABELLED_WEEKDAYS = new Set([0, 2, 4, 6]);
 
 function heatClass(count: number): string {
   if (count === 0) return "bg-bg-subtle";
@@ -246,14 +256,25 @@ function heatClass(count: number): string {
 
 /** Calendar of practice days: columns are weeks (Mon–Sun), oldest left. */
 export function Heatmap({ weeks }: { weeks: ({ day: number; count: number } | null)[][] }) {
+  const { t, plural, intl } = useI18n();
+  const { dayLong, monthShort, weekdays } = useMemo(() => {
+    const weekday = new Intl.DateTimeFormat(intl, { weekday: "short", timeZone: "UTC" });
+    return {
+      dayLong: new Intl.DateTimeFormat(intl, { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }),
+      monthShort: new Intl.DateTimeFormat(intl, { month: "short", timeZone: "UTC" }),
+      weekdays: Array.from({ length: 7 }, (_, i) =>
+        LABELLED_WEEKDAYS.has(i) ? weekday.format(MONDAY + i * 86_400_000) : "",
+      ),
+    };
+  }, [intl]);
   const [hover, setHover] = useState<{ day: number; count: number } | null>(null);
 
   return (
     <div>
-      <div className="flex gap-2 overflow-x-auto no-scrollbar">
-        <div className="grid shrink-0 grid-rows-[16px_repeat(7,13px)] gap-[3px] pr-1 text-[10px] text-ink-300">
+      <div dir="ltr" className="flex gap-2 overflow-x-auto no-scrollbar">
+        <div className="grid shrink-0 grid-rows-[16px_repeat(7,13px)] gap-[3px] pe-1 text-[10px] text-ink-300">
           <span />
-          {WEEKDAY_SHORT.map((d, i) => (
+          {weekdays.map((d, i) => (
             <span key={i} className="flex items-center leading-none">
               {d}
             </span>
@@ -275,7 +296,7 @@ export function Heatmap({ weeks }: { weeks: ({ day: number; count: number } | nu
                     <button
                       key={di}
                       type="button"
-                      aria-label={`${dayLong.format(cell.day * 86_400_000)}: ${cell.count} session${cell.count === 1 ? "" : "s"}`}
+                      aria-label={`${dayLong.format(cell.day * 86_400_000)}: ${plural(t.stats.common.sessions, cell.count)}`}
                       onPointerEnter={() => setHover(cell)}
                       onFocus={() => setHover(cell)}
                       onBlur={() => setHover(null)}
@@ -298,20 +319,18 @@ export function Heatmap({ weeks }: { weeks: ({ day: number; count: number } | nu
             <>
               <span className="text-ink-900">{dayLong.format(hover.day * 86_400_000)}</span>
               <span className="mx-1.5 text-ink-300">·</span>
-              <span className="tabular-nums">
-                {hover.count} session{hover.count === 1 ? "" : "s"}
-              </span>
+              <span className="tabular-nums">{plural(t.stats.common.sessions, hover.count)}</span>
             </>
           ) : (
-            <span className="text-ink-300">Hover or tap a day</span>
+            <span className="text-ink-300">{t.stats.charts.hoverDay}</span>
           )}
         </p>
         <div className="flex items-center gap-1.5 text-xs text-ink-500">
-          Less
+          {t.stats.charts.less}
           {[0, 1, 2, 3].map((c) => (
             <span key={c} className={`h-3 w-3 rounded-[3px] ${heatClass(c)}`} aria-hidden="true" />
           ))}
-          More
+          {t.stats.charts.more}
         </div>
       </div>
     </div>

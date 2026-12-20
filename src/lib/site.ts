@@ -31,8 +31,48 @@ export const SITE_KEYWORDS = [
   "Finnish citizenship language test",
 ];
 
-/** Free rated answers per day; Pro is unlimited. */
-export const FREE_DAILY_LIMIT = 2;
+/**
+ * How often the free allowance resets. "total" never resets: the free plan is
+ * a trial of a few answers, and after that Pro is the way to keep going.
+ */
+export type FreePeriod = "total" | "week" | "day";
+
+/** The free plan. Pro is unlimited. Change `period` to switch the model. */
+export const FREE_PLAN = {
+  /** Rated answers on a free account (including the anonymous ones). */
+  answers: 5,
+  /** Of those, how many work without an account; then signing in is required. */
+  anonAnswers: 2,
+  period: "total" as FreePeriod,
+};
+
+/**
+ * With period "total", answers before this moment don't count, so switching
+ * from the old daily limit gives everyone the full allowance.
+ */
+export const FREE_TOTAL_SINCE = "2026-12-20T00:00:00+02:00";
+
+/** " a week", " a day" or "" (a one-off allowance), for copy like "5 free answers a week". */
+export function periodSuffix(period: FreePeriod = FREE_PLAN.period): string {
+  return period === "day" ? " a day" : period === "week" ? " a week" : "";
+}
+
+/** "5 free rated answers" / "5 free rated answers a week". */
+export const FREE_SUMMARY = `${FREE_PLAN.answers} free rated answers${periodSuffix()}`;
+
+/** What to tell someone who is out of free answers (server errors and the UI). */
+export function freeLimitMessage(signedIn: boolean): string {
+  if (!signedIn) {
+    return `You've used the ${FREE_PLAN.anonAnswers} answers you can get without an account. Sign in (it's free) to get ${FREE_PLAN.answers - FREE_PLAN.anonAnswers} more and save your results.`;
+  }
+  const comeBack =
+    FREE_PLAN.period === "day"
+      ? ", or come back tomorrow"
+      : FREE_PLAN.period === "week"
+        ? ", or come back next week"
+        : "";
+  return `You've used your ${FREE_SUMMARY}. Go unlimited with Pro from €${PRO_PRICES.monthly}/month${comeBack}.`;
+}
 
 /** Pro prices in EUR, as shown on /pricing. */
 export const PRO_PRICES = { monthly: 3, yearly: 25 };

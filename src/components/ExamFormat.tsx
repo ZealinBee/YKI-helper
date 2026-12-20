@@ -1,7 +1,10 @@
-// The mock exam's structure, part by part, as the learner will meet it. Shared
-// by the locked (free) view and the exam's own intro, so it renders on the
-// server too.
+"use client";
 
+// The mock exam's structure, part by part, as the learner will meet it. Shared
+// by the locked (free) view and the exam's own intro. A client component so it
+// can read the translations in both; it still renders on the server.
+
+import { useI18n, type ClientI18n } from "@/i18n/client";
 import {
   EXAM_SECTIONS,
   EXAM_TASK_COUNT,
@@ -11,13 +14,20 @@ import {
   type ExamSection,
 } from "@/lib/mock-exam";
 
-function timingLabel(section: ExamSection): string {
+function timingLabel(section: ExamSection, { t, fmt }: ClientI18n): string {
+  const f = t.mockExam.format;
   const { prep, speak } = sectionTiming(section);
-  const speakLabel = speak >= 60 ? `${speak / 60} min`.replace(".5", "½") : `${speak} s`;
-  return `${prep} s to think, ${speakLabel} to speak`;
+  const speakLabel =
+    speak >= 60
+      ? fmt(f.minutes, { n: `${speak / 60}`.replace(".5", "½") })
+      : fmt(f.seconds, { n: speak });
+  return fmt(f.timing, { prep: fmt(f.seconds, { n: prep }), speak: speakLabel });
 }
 
 export default function ExamFormat() {
+  const i18n = useI18n();
+  const { t, fmt, plural, locale } = i18n;
+  const f = t.mockExam.format;
   // First task number of each part.
   const starts = EXAM_SECTIONS.map((_, i) =>
     EXAM_SECTIONS.slice(0, i).reduce((n, s) => n + s.count, 1),
@@ -27,7 +37,12 @@ export default function ExamFormat() {
       <ol className="border-t border-line">
         {EXAM_SECTIONS.map((s, i) => {
           const first = starts[i];
-          const range = s.count === 1 ? `Task ${first}` : `Tasks ${first}–${first + s.count - 1}`;
+          const range =
+            s.count === 1
+              ? fmt(f.taskSingle, { n: first })
+              : fmt(f.taskRange, { first, last: first + s.count - 1 });
+          const count = plural(f.taskCount, s.count);
+          const timing = timingLabel(s, i18n);
           return (
             <li
               key={s.category}
@@ -40,25 +55,28 @@ export default function ExamFormat() {
                     {s.fi}
                   </span>
                   <span className="text-sm text-ink-500">
-                    {s.en} · {s.count} {s.count === 1 ? "task" : "tasks"}
+                    {locale === "fi" ? count : `${t.mockExam.sections[s.category].name} · ${count}`}
                   </span>
                 </p>
-                <p className="mt-1 text-[15px] leading-relaxed text-ink-500">{s.description}</p>
+                <p className="mt-1 text-[15px] leading-relaxed text-ink-500">
+                  {t.mockExam.sections[s.category].description}
+                </p>
               </div>
-              <p className="col-start-2 mt-2 text-sm text-ink-500 sm:col-start-3 sm:mt-0 sm:pt-1 sm:text-right">
+              <p className="col-start-2 mt-2 text-sm text-ink-500 sm:col-start-3 sm:mt-0 sm:pt-1 sm:text-end">
                 <span className="text-ink-700">{range}</span>
                 <br />
-                {s.count > 1 ? "Each: " : ""}
-                {timingLabel(s)}
-                <span className="sr-only"> ({Math.round(sectionSeconds(s) / 60)} minutes in total)</span>
+                {s.count > 1 ? fmt(f.each, { timing }) : timing}
+                <span className="sr-only">
+                  {" "}
+                  {plural(f.totalMinutes, Math.round(sectionSeconds(s) / 60))}
+                </span>
               </p>
             </li>
           );
         })}
       </ol>
       <p className="mt-4 text-sm text-ink-500">
-        {EXAM_TASK_COUNT} tasks, about {examMinutes()} minutes of
-        thinking and speaking. The order follows the intermediate speaking test.
+        {fmt(f.summary, { count: EXAM_TASK_COUNT, minutes: examMinutes() })}
       </p>
     </div>
   );

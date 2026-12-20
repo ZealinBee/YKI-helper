@@ -7,6 +7,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { btnPrimary, btnSecondary, container } from "@/components/ui";
+import { useI18n } from "@/i18n/client";
 import {
   OPEN_CONSENT_EVENT,
   getConsent,
@@ -35,6 +36,7 @@ async function reportCheckout() {
 
 export default function AdConsent() {
   const [open, setOpen] = useState(false);
+  const { t, rich } = useI18n();
 
   useEffect(() => {
     const consent = getConsent();
@@ -60,25 +62,27 @@ export default function AdConsent() {
   return (
     <div
       role="region"
-      aria-label="Cookie consent"
+      aria-label={t.site.consent.region}
       className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-surface"
     >
       <div
         className={`${container} flex flex-col gap-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8`}
       >
         <p className="max-w-[68ch] text-[15px] leading-6 text-ink-700">
-          May we use Google Ads cookies to see which of our ads lead to Pro sign-ups? They are not
-          needed for the app to work.{" "}
-          <Link href="/privacy#cookies" className="underline underline-offset-4 hover:text-ink-900">
-            Privacy policy
-          </Link>
+          {rich(t.site.consent.body, {
+            link: (chunk) => (
+              <Link href="/privacy#cookies" className="underline underline-offset-4 hover:text-ink-900">
+                {chunk}
+              </Link>
+            ),
+          })}
         </p>
         <div className="grid shrink-0 grid-cols-2 gap-3">
           <button type="button" onClick={() => choose("denied")} className={btnSecondary}>
-            Decline
+            {t.site.consent.decline}
           </button>
           <button type="button" onClick={() => choose("granted")} className={btnPrimary}>
-            Accept
+            {t.site.consent.accept}
           </button>
         </div>
       </div>
@@ -88,13 +92,14 @@ export default function AdConsent() {
 
 /** Footer link that reopens the banner. */
 export function CookieSettingsButton({ className }: { className?: string }) {
+  const { t } = useI18n();
   return (
     <button
       type="button"
       onClick={() => window.dispatchEvent(new Event(OPEN_CONSENT_EVENT))}
       className={className}
     >
-      Cookie settings
+      {t.site.consent.settings}
     </button>
   );
 }

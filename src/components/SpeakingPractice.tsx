@@ -11,8 +11,8 @@
 //   /speaking/[category]/[slug] one task, ready to practice
 // Tasks are real links, so every task has its own crawlable URL.
 //
-// UI chrome is English; exam content (tasks, AI feedback) stays Finnish and is
-// marked lang="fi".
+// UI chrome is translated (t.practice, src/i18n); exam content (tasks, AI
+// feedback) stays Finnish and is marked lang="fi".
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -26,10 +26,8 @@ import {
   type ReactNode,
 } from "react";
 import FeedbackView from "@/components/FeedbackView";
-import UsageNotice, {
-  practiceBlockedReason,
-  usePracticeUsage,
-} from "@/components/UsageNotice";
+import ResultUpsell from "@/components/ResultUpsell";
+import UsageNotice, { freeLimitText, usePracticeUsage } from "@/components/UsageNotice";
 import {
   btnDanger,
   btnPrimary,
@@ -42,6 +40,8 @@ import {
 import { useSession } from "@/lib/auth-client";
 import { saveSession, uploadPendingSessions } from "@/lib/recordings";
 import { getTaskNotes, setTaskNotes } from "@/lib/task-notes";
+import { FREE_PLAN, PRO_PRICES, freeLimitMessage } from "@/lib/site";
+import { useI18n, type ClientI18n } from "@/i18n/client";
 import {
   getCompletedTasksState,
   getServerCompletedTasksState,
@@ -50,7 +50,6 @@ import {
   syncCompletedTasksWithAccount,
 } from "@/lib/completed-tasks";
 import {
-  CATEGORY_INFO,
   CATEGORY_LABELS,
   CATEGORY_ORDER,
   Feedback,
@@ -71,8 +70,48 @@ type Phase =
   | "processing"
   | "result";
 
-const STATUS_TRANSCRIBING = "Transcribing your speech";
-const STATUS_RATING = "Rating your answer";
+// Progress while an answer is processed; labels come from t.practice.recorder.
+type Status = "" | "transcribing" | "rating";
+
+/** A failed /api/transcribe or /api/evaluate call: its status, code and (English) message. */
+class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string | undefined,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function apiError(res: Response): Promise<ApiError> {
+  const body = (await res.json().catch(() => null)) as { error?: string; code?: string } | null;
+  return new ApiError(res.status, body?.code, body?.error ?? "");
+}
+
+/** The out-of-free-answers message, in the interface language. */
+function limitMessage(i18n: ClientI18n, signedIn: boolean): string {
+  return i18n.locale === "en" ? freeLimitMessage(signedIn) : freeLimitText(i18n, signedIn);
+}
+
+/**
+ * Error text for a failed practice request. The API's messages are English, so
+ * other languages map the known codes and statuses and fall back to a generic
+ * message.
+ */
+function practiceErrorMessage(i18n: ClientI18n, err: unknown): string {
+  const { t, locale } = i18n;
+  if (locale === "en") {
+    return err instanceof Error && err.message ? err.message : t.common.errors.generic;
+  }
+  if (!(err instanceof ApiError)) return t.common.errors.generic;
+  if (err.code === "SIGN_IN_REQUIRED") return limitMessage(i18n, false);
+  if (err.code === "FREE_LIMIT") return limitMessage(i18n, true);
+  if (err.code === "TRANSCRIBE_LIMIT") return t.practice.errors.transcribeLimit;
+  if (err.status === 413) return t.practice.errors.tooLong;
+  if (err.status === 503) return t.practice.errors.network;
+  return t.common.errors.generic;
+}
 
 export default function SpeakingPractice({
   initialTask,
@@ -87,12 +126,14 @@ export default function SpeakingPractice({
   intro?: ReactNode;
 } = {}) {
   const router = useRouter();
+  const i18n = useI18n();
+  const { t, locale } = i18n;
   const [task, setTask] = useState<SpeakingTask | null>(initialTask ?? null);
   const [phase, setPhase] = useState<Phase>(initialTask ? "ready" : "select");
   const [category, setCategory] = useState<TaskCategory>(
     initialCategory ?? initialTask?.category ?? "kerronta",
   );
-  const [statusLabel, setStatusLabel] = useState("");
+  const [statusLabel, setStatusLabel] = useState<Status>("");
   const [transcript, setTranscript] = useState("");
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -109,8 +150,11 @@ export default function SpeakingPractice({
     getServerCompletedTasksState,
   );
 
-  // Signed-in state and today's free practices left (Pro is unlimited).
+  // Signed-in state and the free answers left (Pro is unlimited).
   const { usage, refresh: refreshUsage } = usePracticeUsage();
+  // Bumped after each session is saved, so the result view's stats preview
+  // can include it.
+  const [savedVersion, setSavedVersion] = useState(0);
 
   // Once signed in, merge the done-marks made in this browser into the
   // account (and pull in marks from other devices), and upload sessions saved
@@ -184,7 +228,7 @@ export default function SpeakingPractice({
   }, [phase]);
 
   const totalDone = useMemo(
-    () => SPEAKING_TASKS.filter((t) => done[t.id]).length,
+    () => SPEAKING_TASKS.filter((x) => done[x.id]).length,
     [done],
   );
 
@@ -213,7 +257,7 @@ export default function SpeakingPractice({
 
   // A random task from the pool, preferring ones not yet marked done.
   function chooseRandom(pool: SpeakingTask[]) {
-    const fresh = pool.filter((t) => !done[t.id]);
+    const fresh = pool.filter((x) => !done[x.id]);
     const from = fresh.length > 0 ? fresh : pool;
     if (from.length === 0) return;
     goToTask(from[Math.floor(Math.random() * from.length)]);
@@ -222,8 +266,8 @@ export default function SpeakingPractice({
   // The next task in the same category, skipping ones already done.
   function chooseNext() {
     if (!task) return;
-    const list = SPEAKING_TASKS.filter((t) => t.category === task.category);
-    const start = list.findIndex((t) => t.id === task.id);
+    const list = SPEAKING_TASKS.filter((x) => x.category === task.category);
+    const start = list.findIndex((x) => x.id === task.id);
     for (let step = 1; step <= list.length; step++) {
       const candidate = list[(start + step) % list.length];
       if (!done[candidate.id] && candidate.id !== task.id) {
@@ -236,9 +280,8 @@ export default function SpeakingPractice({
 
   function startPrep() {
     if (!task) return;
-    const blocked = practiceBlockedReason(usage);
-    if (blocked) {
-      setError(blocked);
+    if (usage && usage.remaining === 0) {
+      setError(limitMessage(i18n, usage.signedIn));
       return;
     }
     setError(null);
@@ -268,9 +311,7 @@ export default function SpeakingPractice({
       durationRef.current = 0;
       setPhase("recording");
     } catch {
-      setError(
-        "Couldn't use the microphone. Allow microphone access in your browser and try again.",
-      );
+      setError(t.practice.errors.microphone);
       // Back to the ready state so the prep-countdown effect doesn't retry
       // startRecording on a loop when the mic is blocked.
       setPhase("ready");
@@ -285,30 +326,30 @@ export default function SpeakingPractice({
   async function handleFinish(blob: Blob) {
     if (!task) return;
     try {
-      setStatusLabel(STATUS_TRANSCRIBING);
+      setStatusLabel("transcribing");
       const form = new FormData();
       form.append("audio", blob, "recording.webm");
       const sttRes = await fetch("/api/transcribe", {
         method: "POST",
         body: form,
       });
-      if (!sttRes.ok) throw new Error((await sttRes.json()).error);
+      if (!sttRes.ok) throw await apiError(sttRes);
       const spoken = ((await sttRes.json()) as { text: string }).text.trim();
 
       if (!spoken) {
-        setError("We didn't hear anything. Check your microphone and try again.");
+        setError(t.practice.errors.silence);
         setPhase("ready");
         return;
       }
       setTranscript(spoken);
 
-      setStatusLabel(STATUS_RATING);
+      setStatusLabel("rating");
       const evalRes = await fetch("/api/evaluate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ taskId: task.id, transcript: spoken }),
+        body: JSON.stringify({ taskId: task.id, transcript: spoken, locale }),
       });
-      if (!evalRes.ok) throw new Error((await evalRes.json()).error);
+      if (!evalRes.ok) throw await apiError(evalRes);
       const { feedback: result } = (await evalRes.json()) as {
         feedback: Feedback;
       };
@@ -338,15 +379,12 @@ export default function SpeakingPractice({
           durationSeconds: durationRef.current,
           createdAt: Date.now(),
         }, userId);
+        setSavedVersion((v) => v + 1);
       } catch (saveErr) {
         console.error("Saving the recording failed", saveErr);
       }
     } catch (err) {
-      setError(
-        err instanceof Error && err.message
-          ? err.message
-          : "Something went wrong. Please try again.",
-      );
+      setError(practiceErrorMessage(i18n, err));
       // A 401/429 from the API changes what the usage notice should say.
       void refreshUsage();
       setPhase("ready");
@@ -388,6 +426,8 @@ export default function SpeakingPractice({
           onNext={chooseNext}
           backHref={`${categoryPath(task.category)}#tasks`}
           notice={<UsageNotice usage={usage} />}
+          upsell={<ResultUpsell usage={usage} userId={userId} savedVersion={savedVersion} />}
+          savedLabel={usage?.signedIn ? t.practice.result.savedHistory : t.practice.result.savedBrowser}
           locked={usage ? !usage.pro : false}
           isDone={Boolean(done[task.id])}
           onToggleDone={() => toggleDone(task)}
@@ -434,13 +474,14 @@ const MicIcon = (p: { size?: number }) => (
     <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
   </Icon>
 );
+// Arrows point the reading direction, so they flip in right-to-left languages.
 const ArrowRight = (p: { size?: number; className?: string }) => (
-  <Icon size={p.size} className={p.className}>
+  <Icon size={p.size} className={`rtl:-scale-x-100 ${p.className ?? ""}`}>
     <path d="M5 12h14M13 6l6 6-6 6" />
   </Icon>
 );
 const ArrowLeft = (p: { size?: number }) => (
-  <Icon size={p.size}>
+  <Icon size={p.size} className="rtl:-scale-x-100">
     <path d="M19 12H5M11 18l-6-6 6-6" />
   </Icon>
 );
@@ -459,48 +500,53 @@ const SearchIcon = (p: { size?: number; className?: string }) => (
 // --- Intro ---
 
 function Hero({ onRandom }: { onRandom: () => void }) {
+  const { t, plural, rich } = useI18n();
   return (
     <section className={`${container} pt-16 pb-20 sm:pt-24 sm:pb-28`}>
       <div className="grid items-end gap-14 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-20">
         <div className="animate-rise">
-          <p className="label">YKI · Intermediate level 3–4</p>
+          <p className="label">{t.practice.hero.eyebrow}</p>
           <h1 className="mt-5 text-[40px] font-medium leading-[1.05] tracking-[-0.03em] text-ink-900 sm:text-[60px]">
             YKI Speaking Practice
           </h1>
           <p className="mt-6 max-w-[33rem] text-lg leading-[1.65] text-ink-700 sm:text-xl">
-            Practice the speaking section of the YKI test. AI rates your answer
-            on the 1–6 scale and tells you what to improve.
+            {t.practice.hero.lead}
           </p>
           <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3">
             <button type="button" onClick={onRandom} className={btnPrimary}>
-              Start a random task
+              {t.practice.hero.startRandom}
             </button>
             <a href="#tasks" className={btnText}>
-              Browse all tasks
+              {t.practice.hero.browseAll}
               <ArrowRight size={16} />
             </a>
           </div>
+          <p className="mt-6 max-w-[33rem] text-sm leading-relaxed text-ink-500">
+            {rich(
+              plural(t.practice.hero.free, FREE_PLAN.answers, {
+                anon: FREE_PLAN.anonAnswers,
+                price: PRO_PRICES.monthly,
+              }),
+              {
+                pro: (chunk) => (
+                  <Link
+                    href="/pricing"
+                    className="font-medium text-ink-900 underline underline-offset-4 hover:text-accent"
+                  >
+                    {chunk}
+                  </Link>
+                ),
+              },
+            )}
+          </p>
         </div>
 
         <SampleResult />
       </div>
 
       <ol className="mt-20 grid gap-8 border-t border-line pt-8 sm:mt-24 sm:grid-cols-3 sm:gap-10">
-        {[
-          {
-            title: "Choose a task",
-            text: "Narration, opinion, situation or phone call: the four task types of the YKI speaking test.",
-          },
-          {
-            title: "Record your answer",
-            text: "Take the thinking time if you like, then speak. Timings follow the real exam.",
-          },
-          {
-            title: "Get your level",
-            text: "A level from 1 to 6, sentence-level corrections, a polished version of your answer and tips.",
-          },
-        ].map((step, i) => (
-          <li key={step.title}>
+        {t.practice.hero.steps.map((step, i) => (
+          <li key={i}>
             <span className="font-mono text-sm tabular-nums text-ink-300">
               0{i + 1}
             </span>
@@ -515,20 +561,21 @@ function Hero({ onRandom }: { onRandom: () => void }) {
 
 // A static preview of a result — shows the product's core value at a glance.
 function SampleResult() {
+  const { t } = useI18n();
   return (
     <figure
       className="hidden animate-rise rounded-lg border border-line bg-surface [animation-delay:100ms] md:block"
-      aria-label="Example of an AI rating"
+      aria-label={t.practice.sample.label}
     >
       <div className="flex items-baseline justify-between border-b border-line px-6 py-4">
-        <span className="label">Example result</span>
+        <span className="label">{t.practice.sample.title}</span>
         <span lang="fi" className="text-sm text-ink-500">
           Kerronta · Harrastus
         </span>
       </div>
       <div className="px-6 pt-6 pb-5">
-        <p className="label">Estimated level</p>
-        <p className="mt-2 flex items-baseline gap-1.5">
+        <p className="label">{t.practice.sample.level}</p>
+        <p dir="ltr" className="mt-2 flex items-baseline gap-1.5 rtl:justify-end">
           <span className="text-[64px] font-medium leading-none tracking-[-0.04em] tabular-nums text-ink-900">
             4
           </span>
@@ -544,11 +591,11 @@ function SampleResult() {
         </div>
         <p className="mt-3 flex items-center gap-2 text-sm text-success">
           <CheckIcon size={14} />
-          Meets the intermediate level
+          {t.practice.sample.meets}
         </p>
       </div>
       <div className="border-t border-line px-6 py-5">
-        <p className="label">Correction</p>
+        <p className="label">{t.practice.sample.correction}</p>
         <p lang="fi" className="mt-3 text-[15px]">
           <span className="text-ink-500 line-through decoration-ink-300">menen kauppa</span>
           <span className="mx-2 text-ink-300">→</span>
@@ -582,6 +629,7 @@ function TaskBrowser({
   /** Link each task type to its hub page (on /speaking, not on the hubs). */
   linkCategoryHubs: boolean;
 }) {
+  const { t, fmt, plural, rich, locale } = useI18n();
   const [query, setQuery] = useState("");
   const [hideDone, setHideDone] = useState(false);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -589,7 +637,7 @@ function TaskBrowser({
   const byCategory = useMemo(() => {
     const map = {} as Record<TaskCategory, SpeakingTask[]>;
     for (const c of CATEGORY_ORDER) {
-      map[c] = SPEAKING_TASKS.filter((t) => t.category === c);
+      map[c] = SPEAKING_TASKS.filter((x) => x.category === c);
     }
     return map;
   }, []);
@@ -598,11 +646,11 @@ function TaskBrowser({
   const timing = typicalTiming(inCategory);
   const q = query.trim().toLowerCase();
   const visible = inCategory.filter(
-    (t) =>
-      (!hideDone || !done[t.id]) &&
+    (x) =>
+      (!hideDone || !done[x.id]) &&
       (!q ||
-        t.title.toLowerCase().includes(q) ||
-        t.prompt.toLowerCase().includes(q)),
+        x.title.toLowerCase().includes(q) ||
+        x.prompt.toLowerCase().includes(q)),
   );
 
   // Arrow keys move between category tabs (WAI-ARIA tabs pattern).
@@ -632,16 +680,16 @@ function TaskBrowser({
               id="tasks-heading"
               className="text-[32px] font-medium leading-tight tracking-[-0.02em] text-ink-900"
             >
-              Tasks
+              {t.practice.browser.heading}
             </h2>
             <p className="mt-2 text-ink-500">
-              {SPEAKING_TASKS.length} exam-style topics in four task types.
+              {plural(t.practice.browser.count, SPEAKING_TASKS.length)}
             </p>
           </div>
           <div className="w-full sm:w-56">
             <div className="flex items-baseline justify-between text-sm">
-              <span className="text-ink-500">Completed</span>
-              <span className="tabular-nums text-ink-900">
+              <span className="text-ink-500">{t.practice.browser.completed}</span>
+              <span dir="ltr" className="tabular-nums text-ink-900">
                 {totalDone} / {SPEAKING_TASKS.length}
               </span>
             </div>
@@ -657,13 +705,13 @@ function TaskBrowser({
         {/* Category tabs */}
         <div
           role="tablist"
-          aria-label="Task type"
+          aria-label={t.practice.browser.tabsLabel}
           className="no-scrollbar -mx-5 mt-12 flex gap-8 overflow-x-auto border-b border-line px-5 sm:mx-0 sm:gap-10 sm:px-0"
         >
           {CATEGORY_ORDER.map((c) => {
             const active = c === category;
             const list = byCategory[c];
-            const doneCount = list.filter((t) => done[t.id]).length;
+            const doneCount = list.filter((x) => done[x.id]).length;
             return (
               <button
                 key={c}
@@ -678,7 +726,7 @@ function TaskBrowser({
                 tabIndex={active ? 0 : -1}
                 onClick={() => onCategoryChange(c)}
                 onKeyDown={onTabKeyDown}
-                className={`relative shrink-0 py-4 text-left transition-colors duration-150 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${
+                className={`relative shrink-0 py-4 text-start transition-colors duration-150 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${
                   active
                     ? "text-ink-900 after:bg-ink-900"
                     : "text-ink-500 after:bg-transparent hover:text-ink-900"
@@ -687,10 +735,14 @@ function TaskBrowser({
                 <span lang="fi" className="text-[17px] font-medium">
                   {CATEGORY_LABELS[c]}
                 </span>
-                <span className="ml-2 text-sm tabular-nums text-ink-300">
+                <span className="ms-2 text-sm tabular-nums text-ink-300">
                   {doneCount}/{list.length}
                 </span>
-                <span className="block text-sm text-ink-500">{CATEGORY_INFO[c].en}</span>
+                {locale !== "fi" && (
+                  <span className="block text-sm text-ink-500">
+                    {t.common.categories[c].name}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -704,10 +756,12 @@ function TaskBrowser({
           {/* Category summary + tools */}
           <div className="flex flex-col gap-5 py-6 md:flex-row md:items-center md:justify-between">
             <p className="text-[15px] text-ink-700">
-              {CATEGORY_INFO[category].description}{" "}
+              {t.common.categories[category].description}{" "}
               <span className="text-ink-500">
-                Thinking time {timing.prep} s, speaking time{" "}
-                {formatTime(timing.speak)}.
+                {fmt(t.practice.browser.timing, {
+                  prep: timing.prep,
+                  speak: formatTime(timing.speak),
+                })}
               </span>
               {linkCategoryHubs && (
                 <>
@@ -716,24 +770,26 @@ function TaskBrowser({
                     href={categoryPath(category)}
                     className="whitespace-nowrap text-ink-900 underline underline-offset-4 hover:text-accent"
                   >
-                    How to answer <span lang="fi">{CATEGORY_LABELS[category]}</span> tasks
+                    {rich(t.practice.browser.howTo, {}, {
+                      category: <span lang="fi">{CATEGORY_LABELS[category]}</span>,
+                    })}
                   </Link>
                 </>
               )}
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <label className="relative basis-full md:w-60 md:basis-auto md:flex-none">
-                <span className="sr-only">Search topics</span>
+                <span className="sr-only">{t.practice.browser.search}</span>
                 <SearchIcon
                   size={16}
-                  className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-300"
+                  className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-ink-300"
                 />
                 <input
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search topics"
-                  className="h-9 w-full rounded-md border border-line bg-surface pr-3 pl-9 text-sm text-ink-900 placeholder:text-ink-300 transition-colors focus:border-ink-500 focus:outline-none"
+                  placeholder={t.practice.browser.search}
+                  className="h-9 w-full rounded-md border border-line bg-surface ps-9 pe-3 text-sm text-ink-900 placeholder:text-ink-300 transition-colors focus:border-ink-500 focus:outline-none"
                 />
               </label>
               <label className="flex h-9 cursor-pointer items-center gap-2 text-sm text-ink-700 select-none">
@@ -743,14 +799,14 @@ function TaskBrowser({
                   onChange={(e) => setHideDone(e.target.checked)}
                   className="h-4 w-4 accent-ink-900"
                 />
-                Hide completed
+                {t.practice.browser.hideCompleted}
               </label>
               <button
                 type="button"
                 onClick={() => onRandom(inCategory)}
-                className={`${btnSmall} ml-auto md:ml-0`}
+                className={`${btnSmall} ms-auto md:ms-0`}
               >
-                Random topic
+                {t.practice.browser.randomTopic}
               </button>
             </div>
           </div>
@@ -758,22 +814,20 @@ function TaskBrowser({
           {visible.length === 0 ? (
             <div className="border-t border-line py-16 text-center">
               <p className="text-ink-900">
-                {q ? "No topics match your search." : "You've completed every topic here."}
+                {q ? t.practice.browser.noMatch : t.practice.browser.allDone}
               </p>
               <p className="mt-1 text-sm text-ink-500">
-                {q
-                  ? "Try another word, or clear the search."
-                  : "Turn off “Hide completed” to practice them again."}
+                {q ? t.practice.browser.noMatchHint : t.practice.browser.allDoneHint}
               </p>
             </div>
           ) : (
             <ul className="grid grid-cols-1 border-t border-line md:grid-cols-2 md:gap-x-12">
-              {visible.map((t) => (
+              {visible.map((x) => (
                 <TaskRow
-                  key={t.id}
-                  task={t}
-                  isDone={Boolean(done[t.id])}
-                  onToggleDone={() => onToggleDone(t)}
+                  key={x.id}
+                  task={x}
+                  isDone={Boolean(done[x.id])}
+                  onToggleDone={() => onToggleDone(x)}
                 />
               ))}
             </ul>
@@ -810,11 +864,12 @@ function TaskRow({
   isDone: boolean;
   onToggleDone: () => void;
 }) {
+  const { t, fmt, locale } = useI18n();
   return (
     <li className="relative border-b border-line">
       <Link
         href={taskPath(task)}
-        className="group flex w-full items-start gap-4 py-5 pr-12 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+        className="group flex w-full items-start gap-4 py-5 pe-12 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
       >
         <span className="min-w-0 flex-1">
           <span
@@ -825,8 +880,8 @@ function TaskRow({
           >
             {task.title}
             {isDone && (
-              <span className="ml-2 align-middle text-xs font-normal text-success">
-                Completed
+              <span lang={locale} className="ms-2 align-middle text-xs font-normal text-success">
+                {t.practice.task.completed}
               </span>
             )}
           </span>
@@ -839,7 +894,7 @@ function TaskRow({
         </span>
         <ArrowRight
           size={18}
-          className="mt-1 shrink-0 -translate-x-1 text-ink-300 opacity-0 transition-[opacity,transform] duration-150 group-hover:translate-x-0 group-hover:opacity-100"
+          className="mt-1 shrink-0 -translate-x-1 text-ink-300 opacity-0 transition-[opacity,transform] duration-150 group-hover:translate-x-0 group-hover:opacity-100 rtl:translate-x-1 rtl:group-hover:translate-x-0"
         />
       </Link>
       {/* Sibling of the row link (interactive elements can't nest). */}
@@ -847,9 +902,9 @@ function TaskRow({
         type="button"
         onClick={onToggleDone}
         aria-pressed={isDone}
-        aria-label={`Completed: ${task.title}`}
-        title={isDone ? "Mark as not completed" : "Mark as completed"}
-        className="group/done absolute top-4 right-0 flex h-9 w-9 items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        aria-label={fmt(t.practice.task.completedAria, { title: task.title })}
+        title={isDone ? t.practice.task.markNotDone : t.practice.task.markDone}
+        className="group/done absolute end-0 top-4 flex h-9 w-9 items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
         <DoneBox done={isDone} />
       </button>
@@ -879,10 +934,12 @@ function PracticeView({
   isDone,
   onToggleDone,
   locked,
+  upsell,
+  savedLabel,
 }: {
   task: SpeakingTask;
   phase: Phase;
-  statusLabel: string;
+  statusLabel: Status;
   transcript: string;
   feedback: Feedback | null;
   recordingUrl: string | null;
@@ -900,7 +957,11 @@ function PracticeView({
   onToggleDone: () => void;
   /** Free plan: show only part of the feedback (see FeedbackView). */
   locked: boolean;
+  /** Free plan: sign-in and Pro prompts shown under the result. */
+  upsell: React.ReactNode;
+  savedLabel: string;
 }) {
+  const { t, rich } = useI18n();
   const showResult = phase === "result" && feedback;
 
   return (
@@ -908,7 +969,9 @@ function PracticeView({
       <Link href={backHref} className={linkQuiet}>
         <ArrowLeft size={16} />
         <span>
-          All <span lang="fi">{CATEGORY_LABELS[task.category]}</span> tasks
+          {rich(t.practice.task.allTasks, {}, {
+            category: <span lang="fi">{CATEGORY_LABELS[task.category]}</span>,
+          })}
         </span>
       </Link>
 
@@ -924,17 +987,20 @@ function PracticeView({
               audioUrl={recordingUrl}
               locked={locked}
               footer={
+                <div className="flex flex-col gap-10">
+                {upsell}
                 <div className="flex flex-col gap-4 border-t border-line pt-8 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-sm text-ink-500">Saved to your history.</p>
+                  <p className="text-sm text-ink-500">{savedLabel}</p>
                   <div className="flex flex-col gap-3 sm:flex-row">
                     <button type="button" onClick={onRetry} className={btnSecondary}>
-                      Try again
+                      {t.practice.result.tryAgain}
                     </button>
                     <button type="button" onClick={onNext} className={btnPrimary}>
-                      Next task
+                      {t.practice.result.nextTask}
                       <ArrowRight size={16} />
                     </button>
                   </div>
+                </div>
                 </div>
               }
             />
@@ -988,13 +1054,18 @@ function TaskPrompt({
   compact?: boolean;
   notes?: ReactNode;
 }) {
+  const { t, plural, fmt, locale } = useI18n();
   return (
     <article className="animate-rise">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <p className="label">
           <span lang="fi">{CATEGORY_LABELS[task.category]}</span>
-          <span className="mx-2 text-ink-300">·</span>
-          {CATEGORY_INFO[task.category].en}
+          {locale !== "fi" && (
+            <>
+              <span className="mx-2 text-ink-300">·</span>
+              {t.common.categories[task.category].name}
+            </>
+          )}
         </p>
         <button
           type="button"
@@ -1003,7 +1074,7 @@ function TaskPrompt({
           className="group/done -my-2 flex items-center gap-2 rounded-md py-2 text-sm text-ink-700 transition-colors hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <DoneBox done={isDone} />
-          {isDone ? "Completed" : "Mark as completed"}
+          {isDone ? t.practice.task.completed : t.practice.task.markDone}
         </button>
       </div>
 
@@ -1026,7 +1097,7 @@ function TaskPrompt({
 
       {!compact && task.hints && task.hints.length > 0 && (
         <div className="mt-12 border-t border-line pt-6">
-          <p className="label">Ideas to cover</p>
+          <p className="label">{t.practice.task.ideas}</p>
           <ol lang="fi" className="mt-5 flex flex-col">
             {task.hints.map((hint, i) => (
               <li
@@ -1049,15 +1120,15 @@ function TaskPrompt({
       {!compact && (
         <dl className="mt-10 grid max-w-md grid-cols-2 gap-6 border-t border-line pt-6">
           <div>
-            <dt className="label">Thinking time</dt>
+            <dt className="label">{t.practice.task.thinkingTime}</dt>
             <dd className="mt-1.5 text-[17px] tabular-nums text-ink-900">
-              {task.prepSeconds} seconds
+              {plural(t.practice.task.seconds, task.prepSeconds)}
             </dd>
           </div>
           <div>
-            <dt className="label">Speaking time</dt>
+            <dt className="label">{t.practice.task.speakingTime}</dt>
             <dd className="mt-1.5 text-[17px] tabular-nums text-ink-900">
-              about {formatTime(task.speakSeconds)}
+              {fmt(t.practice.task.about, { time: formatTime(task.speakSeconds) })}
             </dd>
           </div>
         </dl>
@@ -1071,6 +1142,7 @@ function TaskPrompt({
 function TaskNotes({ taskId, phase }: { taskId: string; phase: Phase }) {
   // Only mounted after a task is picked on the client, so reading storage in
   // the initializer can't cause a hydration mismatch.
+  const { t } = useI18n();
   const [text, setText] = useState(() => getTaskNotes(taskId));
   const speaking = phase === "recording";
 
@@ -1083,7 +1155,7 @@ function TaskNotes({ taskId, phase }: { taskId: string; phase: Phase }) {
     <div className="mt-10 max-w-[60ch]">
       <div className="flex items-baseline justify-between gap-4">
         <label htmlFor="task-notes" className="label">
-          Your notes
+          {t.practice.notes.label}
         </label>
         {text && (
           <button
@@ -1091,7 +1163,7 @@ function TaskNotes({ taskId, phase }: { taskId: string; phase: Phase }) {
             onClick={() => update("")}
             className="rounded-sm text-sm text-ink-500 transition-colors hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            Clear
+            {t.practice.notes.clear}
           </button>
         )}
       </div>
@@ -1101,7 +1173,7 @@ function TaskNotes({ taskId, phase }: { taskId: string; phase: Phase }) {
         value={text}
         onChange={(e) => update(e.target.value)}
         rows={5}
-        placeholder="Jot down keywords and phrases to use. They stay here while you speak."
+        placeholder={t.practice.notes.placeholder}
         className={`mt-3 block w-full resize-y rounded-md border bg-surface px-4 py-3 text-[17px] leading-relaxed text-ink-900 placeholder:text-[15px] placeholder:text-ink-300 transition-colors focus:border-ink-500 focus:outline-none ${
           speaking && text ? "border-ink-300" : "border-line"
         }`}
@@ -1110,15 +1182,16 @@ function TaskNotes({ taskId, phase }: { taskId: string; phase: Phase }) {
   );
 }
 
-const STEPS = ["Prepare", "Speak", "Feedback"];
+const STEPS = ["prepare", "speak", "feedback"] as const;
 
 function Stepper({ current }: { current: number }) {
+  const { t, fmt } = useI18n();
   return (
-    <ol className="grid grid-cols-3 gap-2" aria-label="Progress">
-      {STEPS.map((label, i) => {
+    <ol className="grid grid-cols-3 gap-2" aria-label={t.practice.steps.label}>
+      {STEPS.map((step, i) => {
         const state = i < current ? "done" : i === current ? "active" : "todo";
         return (
-          <li key={label} aria-current={state === "active" ? "step" : undefined}>
+          <li key={step} aria-current={state === "active" ? "step" : undefined}>
             <span
               className={`block h-0.5 transition-colors duration-300 ${
                 state === "todo" ? "bg-line" : "bg-ink-900"
@@ -1129,7 +1202,7 @@ function Stepper({ current }: { current: number }) {
                 state === "active" ? "font-medium text-ink-900" : "text-ink-500"
               }`}
             >
-              {i + 1}. {label}
+              {fmt(t.practice.steps.item, { n: i + 1, label: t.practice.steps[step] })}
             </span>
           </li>
         );
@@ -1207,7 +1280,7 @@ function RecorderPanel({
 }: {
   task: SpeakingTask;
   phase: Phase;
-  statusLabel: string;
+  statusLabel: Status;
   error: string | null;
   prepLeft: number;
   elapsed: number;
@@ -1215,19 +1288,20 @@ function RecorderPanel({
   onStartRecording: () => void;
   onStop: () => void;
 }) {
+  const { t, fmt, rich } = useI18n();
   const step = phase === "recording" ? 1 : phase === "processing" ? 2 : 0;
   const overTime = phase === "recording" && elapsed > task.speakSeconds;
 
   return (
     <aside
-      aria-label="Recorder"
+      aria-label={t.practice.recorder.label}
       className="flex animate-rise flex-col gap-8 self-start rounded-lg border border-line bg-surface p-6 [animation-delay:80ms] lg:sticky lg:top-24"
     >
       <Stepper current={step} />
 
       {phase === "ready" && (
         <TimerRing progress={0} tone="ink">
-          <span className="label">Speaking time</span>
+          <span className="label">{t.practice.task.speakingTime}</span>
           <span className="mt-2 text-5xl font-medium tracking-[-0.03em] tabular-nums text-ink-900">
             {formatTime(task.speakSeconds)}
           </span>
@@ -1236,7 +1310,7 @@ function RecorderPanel({
 
       {phase === "prep" && (
         <TimerRing progress={prepLeft / task.prepSeconds} tone="ink">
-          <span className="label">Thinking time</span>
+          <span className="label">{t.practice.task.thinkingTime}</span>
           <span
             role="timer"
             aria-live="off"
@@ -1251,7 +1325,7 @@ function RecorderPanel({
         <TimerRing progress={elapsed / task.speakSeconds} tone={overTime ? "warning" : "danger"}>
           <span className="label inline-flex items-center gap-2 !text-danger">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-danger" />
-            Recording
+            {t.practice.recorder.recording}
           </span>
           <span
             role="timer"
@@ -1261,7 +1335,9 @@ function RecorderPanel({
             {formatTime(elapsed)}
           </span>
           <span className={`mt-1 text-xs ${overTime ? "text-warning" : "text-ink-500"}`}>
-            {overTime ? "Past the suggested time" : `of about ${formatTime(task.speakSeconds)}`}
+            {overTime
+              ? t.practice.recorder.pastTime
+              : fmt(t.practice.recorder.ofAbout, { time: formatTime(task.speakSeconds) })}
           </span>
         </TimerRing>
       )}
@@ -1269,12 +1345,14 @@ function RecorderPanel({
       {phase === "processing" && (
         <>
           <TimerRing progress={0.22} tone="ink" spinning>
-            <span className="text-[15px] font-medium text-ink-900">Analysing</span>
-            <span className="mt-0.5 text-xs text-ink-500">This takes a moment</span>
+            <span className="text-[15px] font-medium text-ink-900">
+              {t.practice.recorder.analysing}
+            </span>
+            <span className="mt-0.5 text-xs text-ink-500">{t.practice.recorder.moment}</span>
           </TimerRing>
           <ul className="flex flex-col border-t border-line text-sm" aria-live="polite">
-            {[STATUS_TRANSCRIBING, STATUS_RATING].map((label, i) => {
-              const currentIdx = statusLabel === STATUS_RATING ? 1 : 0;
+            {(["transcribing", "rating"] as const).map((label, i) => {
+              const currentIdx = statusLabel === "rating" ? 1 : 0;
               const state = i < currentIdx ? "done" : i === currentIdx ? "active" : "todo";
               return (
                 <li
@@ -1292,7 +1370,7 @@ function RecorderPanel({
                       />
                     )}
                   </span>
-                  {label}
+                  {t.practice.recorder[label]}
                 </li>
               );
             })}
@@ -1301,7 +1379,7 @@ function RecorderPanel({
       )}
 
       {error && (
-        <p role="alert" className="border-l-2 border-danger bg-danger-soft px-4 py-3 text-sm text-danger">
+        <p role="alert" className="border-s-2 border-danger bg-danger-soft px-4 py-3 text-sm text-danger">
           {error}
         </p>
       )}
@@ -1310,14 +1388,13 @@ function RecorderPanel({
         <div className="flex flex-col gap-3">
           <button type="button" onClick={onStartRecording} className={`${btnPrimary} w-full`}>
             <MicIcon size={17} />
-            Start speaking
+            {t.practice.recorder.startSpeaking}
           </button>
           <button type="button" onClick={onStartPrep} className={`${btnSecondary} w-full`}>
-            Take thinking time ({task.prepSeconds} s)
+            {fmt(t.practice.recorder.takeThinking, { n: task.prepSeconds })}
           </button>
           <p className="mt-1 text-center text-xs leading-relaxed text-ink-500">
-            In the exam, recording starts automatically
-            <br className="hidden sm:block" /> when the thinking time ends.
+            {rich(t.practice.recorder.examNote, {}, { br: <br className="hidden sm:block" /> })}
           </p>
         </div>
       )}
@@ -1326,10 +1403,10 @@ function RecorderPanel({
         <div className="flex flex-col gap-3">
           <button type="button" onClick={onStartRecording} className={`${btnPrimary} w-full`}>
             <MicIcon size={17} />
-            Start speaking now
+            {t.practice.recorder.startNow}
           </button>
           <p className="mt-1 text-center text-xs text-ink-500">
-            Recording starts automatically at 0:00.
+            {t.practice.recorder.autoStart}
           </p>
         </div>
       )}
@@ -1338,10 +1415,10 @@ function RecorderPanel({
         <div className="flex flex-col gap-3">
           <button type="button" onClick={onStop} className={`${btnDanger} w-full`}>
             <span className="h-3 w-3 rounded-[2px] bg-white" />
-            Stop and get feedback
+            {t.practice.recorder.stop}
           </button>
           <p className="mt-1 text-center text-xs text-ink-500">
-            Speak naturally. Small mistakes are fine.
+            {t.practice.recorder.speakNaturally}
           </p>
         </div>
       )}
@@ -1364,13 +1441,14 @@ function MobileActionBar({
 }: {
   task: SpeakingTask;
   phase: Phase;
-  statusLabel: string;
+  statusLabel: Status;
   prepLeft: number;
   elapsed: number;
   onStartPrep: () => void;
   onStartRecording: () => void;
   onStop: () => void;
 }) {
+  const { t, fmt, plural } = useI18n();
   return (
     <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] lg:hidden">
       <div className="mx-auto flex max-w-xl items-center gap-3">
@@ -1380,13 +1458,13 @@ function MobileActionBar({
               type="button"
               onClick={onStartPrep}
               className={`${btnSecondary} shrink-0 px-4`}
-              aria-label={`Take thinking time (${task.prepSeconds} seconds)`}
+              aria-label={plural(t.practice.mobile.thinkAria, task.prepSeconds)}
             >
-              Think {task.prepSeconds} s
+              {fmt(t.practice.mobile.think, { n: task.prepSeconds })}
             </button>
             <button type="button" onClick={onStartRecording} className={`${btnPrimary} flex-1`}>
               <MicIcon size={17} />
-              Start speaking
+              {t.practice.recorder.startSpeaking}
             </button>
           </>
         )}
@@ -1394,14 +1472,14 @@ function MobileActionBar({
         {phase === "prep" && (
           <>
             <div className="flex shrink-0 flex-col leading-tight">
-              <span className="label !text-[10px]">Thinking</span>
+              <span className="label !text-[10px]">{t.practice.mobile.thinking}</span>
               <span className="text-2xl font-medium tabular-nums text-ink-900">
                 {formatTime(prepLeft)}
               </span>
             </div>
             <button type="button" onClick={onStartRecording} className={`${btnPrimary} flex-1`}>
               <MicIcon size={17} />
-              Start now
+              {t.practice.mobile.startNow}
             </button>
           </>
         )}
@@ -1411,7 +1489,7 @@ function MobileActionBar({
             <div className="flex shrink-0 flex-col leading-tight">
               <span className="label inline-flex items-center gap-1.5 !text-[10px] !text-danger">
                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-danger" />
-                Recording
+                {t.practice.recorder.recording}
               </span>
               <span className="text-2xl font-medium tabular-nums text-ink-900">
                 {formatTime(elapsed)}
@@ -1419,7 +1497,7 @@ function MobileActionBar({
             </div>
             <button type="button" onClick={onStop} className={`${btnDanger} flex-1`}>
               <span className="h-3 w-3 rounded-[2px] bg-white" />
-              Stop and get feedback
+              {t.practice.recorder.stop}
             </button>
           </>
         )}
@@ -1427,7 +1505,7 @@ function MobileActionBar({
         {phase === "processing" && (
           <p className="flex h-11 flex-1 items-center justify-center gap-3 text-sm text-ink-700">
             <span className="h-4 w-4 animate-spin rounded-full border-[1.5px] border-ink-900 border-t-transparent" />
-            {statusLabel || "Analysing"}…
+            {statusLabel ? t.practice.recorder[statusLabel] : t.practice.recorder.analysing}…
           </p>
         )}
       </div>

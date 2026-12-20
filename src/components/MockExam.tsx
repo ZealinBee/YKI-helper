@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from "react";
 import ExamFormat from "@/components/ExamFormat";
 import FeedbackView, { CriteriaRow, LevelScale } from "@/components/FeedbackView";
 import { btnDanger, btnPrimary, btnSecondary, btnSmall, linkQuiet } from "@/components/ui";
+import { useI18n, type ClientI18n } from "@/i18n/client";
 import { useSession } from "@/lib/auth-client";
 import {
   EXAM_SECTIONS,
@@ -40,9 +41,30 @@ type Answer = {
   error: string | null;
 };
 
-const CONFIRM_QUIT = "Quit the mock exam? Answers you've already given stay in your history.";
+/**
+ * The message to show for a failed API call. The server's own `error` text is
+ * English, so known codes get a translated message and anything else the
+ * generic one.
+ */
+async function apiErrorMessage(res: Response, t: ClientI18n["t"]): Promise<string> {
+  const body = (await res.json().catch(() => null)) as { code?: string } | null;
+  switch (body?.code) {
+    case "FREE_LIMIT":
+      return t.mockExam.errors.freeLimit;
+    case "SIGN_IN_REQUIRED":
+      return t.mockExam.errors.signInRequired;
+    case "TRANSCRIBE_LIMIT":
+      return t.mockExam.errors.transcribeLimit;
+    default:
+      return t.common.errors.generic;
+  }
+}
+
+/** An API failure whose message is already translated for the learner. */
+class ShownError extends Error {}
 
 export default function MockExam() {
+  const { t, locale } = useI18n();
   const { data: authSession } = useSession();
   const userId = authSession?.user.id ?? null;
 
@@ -113,9 +135,7 @@ export default function MockExam() {
     try {
       streamRef.current = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
-      setStartError(
-        "Couldn't use the microphone. Allow microphone access in your browser and try again.",
-      );
+      setStartError(t.mockExam.intro.micError);
       return;
     }
     examIdRef.current += 1;
@@ -169,7 +189,7 @@ export default function MockExam() {
   }
 
   function quit() {
-    if (!window.confirm(CONFIRM_QUIT)) return;
+    if (!window.confirm(t.mockExam.exam.confirmQuit)) return;
     examIdRef.current += 1;
     releaseMic();
     setStage("intro");
@@ -216,7 +236,7 @@ export default function MockExam() {
       const form = new FormData();
       form.append("audio", blob, "recording.webm");
       const sttRes = await fetch("/api/transcribe", { method: "POST", body: form });
-      if (!sttRes.ok) throw new Error((await sttRes.json()).error);
+      if (!sttRes.ok) throw new ShownError(await apiErrorMessage(sttRes, t));
       const spoken = ((await sttRes.json()) as { text: string }).text.trim();
       if (!spoken) {
         setAnswer(index, examId, { status: "silent" });
@@ -227,9 +247,9 @@ export default function MockExam() {
       const evalRes = await fetch("/api/evaluate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ taskId: task.id, transcript: spoken }),
+        body: JSON.stringify({ taskId: task.id, transcript: spoken, locale }),
       });
-      if (!evalRes.ok) throw new Error((await evalRes.json()).error);
+      if (!evalRes.ok) throw new ShownError(await apiErrorMessage(evalRes, t));
       const { feedback } = (await evalRes.json()) as { feedback: Feedback };
       setAnswer(index, examId, { status: "rated", feedback });
 
@@ -257,7 +277,7 @@ export default function MockExam() {
     } catch (err) {
       setAnswer(index, examId, {
         status: "error",
-        error: err instanceof Error && err.message ? err.message : "Rating failed.",
+        error: err instanceof ShownError ? err.message : t.common.errors.generic,
       });
     }
   }
@@ -296,40 +316,41 @@ export default function MockExam() {
 // --- Intro ---
 
 function Intro({ onStart, error }: { onStart: () => void; error: string | null }) {
+  const { t, fmt } = useI18n();
+  const m = t.mockExam;
   return (
     <div className="max-w-3xl animate-rise">
-      <p className="label">Mock exam · Pro</p>
+      <p className="label">{m.label}</p>
       <h1 className="mt-4 text-[40px] font-medium leading-[1.05] tracking-[-0.03em] text-ink-900 sm:text-[52px]">
-        Take the speaking test, start to finish
+        {m.intro.title}
       </h1>
-      <p className="mt-5 max-w-[40rem] text-lg leading-relaxed text-ink-500">
-        All four parts of the intermediate speaking test in one sitting, with new tasks every
-        time. At the end you get an overall level and full feedback on every answer.
-      </p>
+      <p className="mt-5 max-w-[40rem] text-lg leading-relaxed text-ink-500">{m.intro.lead}</p>
 
-      <h2 className="mt-14 text-xl font-medium tracking-[-0.01em] text-ink-900">The format</h2>
+      <h2 className="mt-14 text-xl font-medium tracking-[-0.01em] text-ink-900">
+        {m.format.heading}
+      </h2>
       <div className="mt-5">
         <ExamFormat />
       </div>
 
       <h2 className="mt-14 text-xl font-medium tracking-[-0.01em] text-ink-900">
-        Before you start
+        {m.intro.beforeHeading}
       </h2>
       <ul className="mt-5 border-t border-line text-[15px] leading-relaxed text-ink-700">
         {[
-          `Set aside about ${examMinutes() + 5} minutes somewhere quiet. There's no pause button, just like the real test.`,
-          "Recording starts on its own when the thinking time ends, and stops when the speaking time is up.",
-          "Say something in every task. A short answer scores better than silence.",
-          "Answers are rated in the background while you carry on, so there's no waiting between tasks.",
-        ].map((t) => (
-          <li key={t} className="border-b border-line py-3.5">
-            {t}
+          fmt(m.intro.tips.quiet, { minutes: examMinutes() + 5 }),
+          m.intro.tips.automatic,
+          m.intro.tips.speakUp,
+          m.intro.tips.background,
+        ].map((tip) => (
+          <li key={tip} className="border-b border-line py-3.5">
+            {tip}
           </li>
         ))}
       </ul>
 
       {error && (
-        <p role="alert" className="mt-8 border-l-2 border-danger bg-danger-soft px-4 py-3 text-sm text-danger">
+        <p role="alert" className="mt-8 border-s-2 border-danger bg-danger-soft px-4 py-3 text-sm text-danger">
           {error}
         </p>
       )}
@@ -337,9 +358,9 @@ function Intro({ onStart, error }: { onStart: () => void; error: string | null }
       <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:items-center">
         <button type="button" onClick={onStart} className={btnPrimary}>
           <MicIcon />
-          Start the mock exam
+          {m.intro.start}
         </button>
-        <p className="text-sm text-ink-500">Your browser will ask to use the microphone.</p>
+        <p className="text-sm text-ink-500">{m.intro.micNote}</p>
       </div>
     </div>
   );
@@ -364,6 +385,8 @@ function ExamTask({
   onFinish: () => void;
   onQuit: () => void;
 }) {
+  const { t, fmt, rich } = useI18n();
+  const m = t.mockExam;
   const { task, section, indexInSection } = items[current];
   const part = EXAM_SECTIONS.indexOf(section) + 1;
   const total = phase === "prep" ? task.prepSeconds : task.speakSeconds;
@@ -372,25 +395,23 @@ function ExamTask({
   return (
     <div>
       <div className="flex items-center justify-between gap-4">
-        <p className="label">
-          Mock exam · Task {current + 1} of {items.length}
-        </p>
+        <p className="label">{fmt(m.exam.progress, { n: current + 1, total: items.length })}</p>
         <button type="button" onClick={onQuit} className={linkQuiet}>
-          Quit exam
+          {m.exam.quit}
         </button>
       </div>
       <Progress items={items} current={current} />
 
       <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-14">
         <aside
-          aria-label="Timer"
+          aria-label={m.exam.timer}
           className="self-start rounded-lg border border-line bg-surface p-6 lg:sticky lg:top-24 lg:order-last"
         >
           <p
             className={`label inline-flex items-center gap-2 ${recording ? "!text-danger" : ""}`}
           >
             {recording && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-danger" />}
-            {recording ? "Recording" : "Thinking time"}
+            {recording ? m.exam.recording : m.exam.thinking}
           </p>
           <p
             role="timer"
@@ -406,20 +427,18 @@ function ExamTask({
             />
           </div>
           <p className="mt-3 text-xs leading-relaxed text-ink-500">
-            {recording
-              ? "Recording stops on its own when the time is up."
-              : "Recording starts on its own at 0:00."}
+            {recording ? m.exam.stopsOnItsOwn : m.exam.startsOnItsOwn}
           </p>
           <div className="mt-6">
             {recording ? (
               <button type="button" onClick={onFinish} className={`${btnDanger} w-full`}>
                 <span className="h-3 w-3 rounded-[2px] bg-white" />
-                {current + 1 < items.length ? "Finish and go on" : "Finish the exam"}
+                {current + 1 < items.length ? m.exam.finishAndGoOn : m.exam.finishExam}
               </button>
             ) : (
               <button type="button" onClick={onStartNow} className={`${btnPrimary} w-full`}>
                 <MicIcon />
-                Start speaking now
+                {m.exam.startNow}
               </button>
             )}
           </div>
@@ -427,8 +446,16 @@ function ExamTask({
 
         <article key={current} className="animate-rise">
           <p className="label">
-            Part {part} · <span lang="fi">{section.fi}</span>
-            {section.count > 1 ? ` · ${indexInSection} of ${section.count}` : ""}
+            {rich(
+              section.count > 1 ? m.exam.partOf : m.exam.part,
+              {},
+              {
+                part,
+                name: <span lang="fi">{section.fi}</span>,
+                index: indexInSection,
+                count: section.count,
+              },
+            )}
           </p>
           <h1
             lang="fi"
@@ -500,6 +527,8 @@ function Results({
   onRetry: (index: number) => void;
   onRestart: () => void;
 }) {
+  const { t, fmt, plural } = useI18n();
+  const r = t.mockExam.results;
   const settled = items.filter((_, i) => answers[i] && answers[i].status !== "processing").length;
   const allSettled = settled === items.length;
   const failed = items.filter((_, i) => answers[i]?.status === "error").length;
@@ -516,14 +545,14 @@ function Results({
   return (
     <div className="flex flex-col gap-16">
       <header className="animate-rise">
-        <p className="label">Mock exam · Results</p>
+        <p className="label">{r.label}</p>
         <h1 className="mt-4 text-[40px] font-medium leading-[1.05] tracking-[-0.03em] text-ink-900 sm:text-[52px]">
-          {allSettled ? "Your speaking result" : "Rating your answers"}
+          {allSettled ? r.title : r.rating}
         </h1>
         {!allSettled && (
           <div className="mt-6 max-w-md" aria-live="polite">
             <p className="text-[15px] text-ink-500">
-              {settled} of {items.length} answers rated. This takes a minute or so.
+              {fmt(r.progress, { settled, total: items.length })}
             </p>
             <div className="mt-3 h-1 overflow-hidden rounded-full bg-line">
               <div
@@ -538,21 +567,20 @@ function Results({
       {result && <OverallScore result={result} />}
 
       {allSettled && !result && (
-        <p className="border-l-2 border-danger bg-danger-soft px-4 py-3 text-sm text-danger">
-          None of the answers could be rated. Retry them below.
+        <p className="border-s-2 border-danger bg-danger-soft px-4 py-3 text-sm text-danger">
+          {r.noneRated}
         </p>
       )}
 
       {failed > 0 && allSettled && (
-        <p className="border-l-2 border-warning bg-warning-soft px-4 py-3 text-sm text-ink-900">
-          {failed} {failed === 1 ? "answer" : "answers"} couldn&rsquo;t be rated and{" "}
-          {failed === 1 ? "is" : "are"} left out of the overall level. Retry below.
+        <p className="border-s-2 border-warning bg-warning-soft px-4 py-3 text-sm text-ink-900">
+          {plural(r.someFailed, failed)}
         </p>
       )}
 
       <section aria-labelledby="answers-heading">
         <h2 id="answers-heading" className="text-xl font-medium tracking-[-0.01em] text-ink-900">
-          Every answer
+          {r.everyAnswer}
         </h2>
         <ol className="mt-5 border-t border-line">
           {items.map((it, i) => (
@@ -563,10 +591,10 @@ function Results({
 
       <div className="flex flex-col gap-3 border-t border-line pt-8 sm:flex-row sm:justify-end">
         <Link href="/speaking/history" className={btnSecondary}>
-          View history
+          {r.viewHistory}
         </Link>
         <button type="button" onClick={onRestart} className={btnPrimary} disabled={!allSettled}>
-          Take another mock exam
+          {r.again}
         </button>
       </div>
     </div>
@@ -574,6 +602,11 @@ function Results({
 }
 
 function OverallScore({ result }: { result: ExamResult }) {
+  const { t, fmt, rich, number } = useI18n();
+  const m = t.mockExam;
+  const r = m.results;
+  const oneDecimal = (n: number) =>
+    number(n, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const ok = result.level >= 3;
   const ranked = result.sections
     .filter((s) => s.average !== null)
@@ -589,7 +622,7 @@ function OverallScore({ result }: { result: ExamResult }) {
     >
       <div className="grid gap-10 p-6 sm:p-10 md:grid-cols-[220px_minmax(0,1fr)] md:gap-14">
         <div>
-          <p className="label">Overall level</p>
+          <p className="label">{r.overall}</p>
           <p className="mt-3 flex items-baseline gap-2">
             <span className="text-[96px] font-medium leading-[0.85] tracking-[-0.05em] tabular-nums text-ink-900">
               {result.level}
@@ -597,7 +630,7 @@ function OverallScore({ result }: { result: ExamResult }) {
             <span className="text-2xl text-ink-300">/ 6</span>
           </p>
           <p className={`mt-5 text-sm ${ok ? "text-success" : "text-warning"}`}>
-            {ok ? "Meets the intermediate level" : "Below the intermediate level"}
+            {ok ? r.meets : r.below}
           </p>
         </div>
 
@@ -606,21 +639,24 @@ function OverallScore({ result }: { result: ExamResult }) {
             id="overall-heading"
             className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-ink-900"
           >
-            {ok
-              ? result.level >= 4
-                ? "A solid pass at the intermediate level"
-                : "A pass at the intermediate level"
-              : "Not yet at the intermediate level"}
+            {ok ? (result.level >= 4 ? r.solidPass : r.pass) : r.notYet}
           </h2>
           <LevelScale level={result.level} />
           <p className="mt-8 max-w-[68ch] text-[17px] leading-[1.7] text-ink-700">
-            Average across the four parts: {result.average.toFixed(1)}. Each part counts equally.
+            {fmt(r.average, { average: oneDecimal(result.average) })}
             {spread && best && worst ? (
               <>
                 {" "}
-                Your strongest part was <span lang="fi">{best.section.fi}</span> (
-                {best.section.en.toLowerCase()}) and the one to work on is{" "}
-                <span lang="fi">{worst.section.fi}</span> ({worst.section.en.toLowerCase()}).
+                {rich(
+                  r.spread,
+                  {},
+                  {
+                    best: <span lang="fi">{best.section.fi}</span>,
+                    bestName: m.sections[best.section.category].inSentence,
+                    worst: <span lang="fi">{worst.section.fi}</span>,
+                    worstName: m.sections[worst.section.category].inSentence,
+                  },
+                )}
               </>
             ) : null}
           </p>
@@ -632,13 +668,13 @@ function OverallScore({ result }: { result: ExamResult }) {
         {result.sections.map((s, i) => (
           <div
             key={s.section.category}
-            className={`px-6 py-5 sm:px-8 ${i > 0 ? "sm:border-l sm:border-line" : ""} ${i % 2 === 1 ? "border-l border-line" : ""} ${i >= 2 ? "max-sm:border-t max-sm:border-line" : ""}`}
+            className={`px-6 py-5 sm:px-8 ${i > 0 ? "sm:border-s sm:border-line" : ""} ${i % 2 === 1 ? "border-s border-line" : ""} ${i >= 2 ? "max-sm:border-t max-sm:border-line" : ""}`}
           >
             <dt lang="fi" className="text-xs text-ink-500">
               {s.section.fi}
             </dt>
             <dd className="mt-1 text-xl font-medium tabular-nums text-ink-900">
-              {s.average === null ? "–" : s.average.toFixed(1)}
+              {s.average === null ? "–" : oneDecimal(s.average)}
               <span className="text-sm font-normal text-ink-300"> / 6</span>
             </dd>
           </div>
@@ -659,6 +695,8 @@ function AnswerRow({
   answer: Answer | undefined;
   onRetry: () => void;
 }) {
+  const { t, locale } = useI18n();
+  const r = t.mockExam.results;
   const status = answer?.status ?? "processing";
   const level =
     status === "rated" && answer?.feedback
@@ -673,18 +711,19 @@ function AnswerRow({
           {item.task.title}
         </span>
         <span className="block text-sm text-ink-500">
-          <span lang="fi">{item.section.fi}</span> · {item.section.en}
+          <span lang="fi">{item.section.fi}</span>
+          {locale === "fi" ? null : <> · {t.mockExam.sections[item.section.category].name}</>}
         </span>
       </span>
       <span className="text-sm tabular-nums">
         {status === "processing" && (
           <span className="inline-flex items-center gap-2 text-ink-500">
             <span className="h-3 w-3 animate-spin rounded-full border-[1.5px] border-ink-500 border-t-transparent" />
-            Rating
+            {r.ratingStatus}
           </span>
         )}
-        {status === "silent" && <span className="text-warning">No speech · 1 / 6</span>}
-        {status === "error" && <span className="text-danger">Not rated</span>}
+        {status === "silent" && <span className="text-warning">{r.noSpeech}</span>}
+        {status === "error" && <span className="text-danger">{r.notRated}</span>}
         {level !== null && (
           <span className="text-ink-900">
             <span className="text-lg font-medium">{level}</span>
@@ -729,15 +768,15 @@ function AnswerRow({
         <span className="w-8 shrink-0" />
       </div>
       {status === "silent" && (
-        <p className="mt-2 pl-[44px] text-sm text-ink-500">
-          We didn&rsquo;t hear anything in this answer, so it counts as level 1.
+        <p className="mt-2 ps-[44px] text-sm text-ink-500">
+          {r.silentNote}
         </p>
       )}
       {status === "error" && (
-        <div className="mt-3 flex flex-wrap items-center gap-3 pl-[44px]">
+        <div className="mt-3 flex flex-wrap items-center gap-3 ps-[44px]">
           <p className="text-sm text-ink-500">{answer?.error}</p>
           <button type="button" onClick={onRetry} className={btnSmall}>
-            Retry rating
+            {r.retry}
           </button>
         </div>
       )}

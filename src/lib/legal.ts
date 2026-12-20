@@ -12,7 +12,7 @@ export const LEGAL = {
   contactEmail: "zhiyuan.liu023@gmail.com",
   country: "Finland",
   /** Date the current versions took effect. */
-  effectiveDate: "18 December 2026",
+  effectiveDate: "20 December 2026",
 };
 
 // Services that process personal data on our behalf. Keep in sync with the

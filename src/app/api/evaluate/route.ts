@@ -8,10 +8,13 @@
 // validated object back instead of having to parse free-form text.
 
 import Anthropic from "@anthropic-ai/sdk";
-import { dailyLimitReached, getPracticeSubject } from "@/lib/practice-access";
+import { after } from "next/server";
+import { limitWall, trackOnce } from "@/lib/funnel";
+import { getPracticeSubject, practiceLimitReached } from "@/lib/practice-access";
+import { isLocale, type Locale } from "@/i18n/config";
 import { MISTAKE_TYPES } from "@/lib/mistakes";
 import { CATEGORY_LABELS, getTask, type SpeakingTask } from "@/lib/speaking-tasks";
-import { reservePractice } from "@/lib/usage";
+import { getUsage, reservePractice, type PracticeSubject } from "@/lib/usage";
 
 // Finnish speech runs roughly 1,000 characters a minute, so this covers an
 // answer far past the exam's speaking time (and anything a 4 MB recording can
@@ -28,16 +31,16 @@ const FEEDBACK_SCHEMA = {
     },
     levelLabel: {
       type: "string",
-      description: 'Lyhyt kuvaus tasosta, esim. "Keskitaso (taso 3)".',
+      description: 'Lyhyt kuvaus tasosta palautekielellä, esim. suomeksi "Keskitaso (taso 3)".',
     },
     overall: {
       type: "string",
-      description: "Kannustava yhteenveto suorituksesta, 2–3 lausetta.",
+      description: "Kannustava yhteenveto suorituksesta palautekielellä, 2–3 lausetta.",
     },
     strengths: {
       type: "array",
       items: { type: "string" },
-      description: "Asiat, jotka opiskelija teki hyvin.",
+      description: "Asiat, jotka opiskelija teki hyvin (palautekielellä).",
     },
     corrections: {
       type: "array",
@@ -55,7 +58,7 @@ const FEEDBACK_SCHEMA = {
           explanation: {
             type: "string",
             description:
-              "Lyhyt selitys selkeällä suomella. Jos kyse on sanavalinnasta, kerro miksi ehdotettu sana on parempi.",
+              "Lyhyt, selkeä selitys palautekielellä. Jos kyse on sanavalinnasta, kerro miksi ehdotettu sana on parempi.",
           },
           type: {
             type: "string",
@@ -80,7 +83,7 @@ const FEEDBACK_SCHEMA = {
     tips: {
       type: "array",
       items: { type: "string" },
-      description: "Muutama vinkki seuraavaa kertaa varten.",
+      description: "Muutama vinkki seuraavaa kertaa varten (palautekielellä).",
     },
     criteria: {
       type: "object",
@@ -128,7 +131,7 @@ const FEEDBACK_SCHEMA = {
 
 const SYSTEM_PROMPT = `Olet ystävällinen ja kannustava YKI-tutkinnon (Yleinen kielitutkinto) puhumisen arvioija. Arvioit opiskelijan puhesuorituksen keskitason (taitotasot 3–4, B1–B2) mittapuulla.
 
-- Vastaa aina suomeksi, selkeällä ja kannustavalla kielellä.
+- Kirjoita selkeällä ja kannustavalla kielellä. Palautekieli kerrotaan ohjeiden lopussa.
 - Arvioi taso YKI-asteikolla 1–6. Keskitaso on 3–4.
 - Opiskelijan vastaus on muunnettu puheesta tekstiksi, joten älä arvostele välimerkkejä, isoja kirjaimia tai selviä puheentunnistuksen virheitä. Keskity kielioppiin, sanastoon, sujuvuuteen ja siihen, vastaako puhe tehtävänantoon.
 - Poimi korjaukset suoraan opiskelijan omasta vastauksesta. Korjaa sekä kielioppivirheet että väärät tai epäluontevat sanavalinnat: jos opiskelija käyttää väärää tai asiayhteyteen sopimatonta sanaa, ehdota luontevampi sana ja selitä lyhyesti, miksi se on parempi.
@@ -138,6 +141,44 @@ const SYSTEM_PROMPT = `Olet ystävällinen ja kannustava YKI-tutkinnon (Yleinen 
 - Ole rehellinen mutta rohkaiseva. Jos vastaus on hyvin lyhyt tai ei liity aiheeseen, sano se ystävällisesti ja neuvo, miten sitä voi laajentaa.
 - Merkitse jokaiselle korjaukselle virheen tyyppi (type) ja anna osa-alueittaiset arviot (criteria).
 - Kutsu aina työkalua anna_palaute ja anna palaute sen kautta.`;
+
+/**
+ * Language the explanations are written in, by interface locale. English
+ * and Finnish keep the original Finnish-only feedback; other interfaces get
+ * explanations their readers can follow, since a B1 learner often can't yet
+ * parse a grammar explanation written in Finnish.
+ */
+const EXPLANATION_LANGUAGE: Partial<Record<Locale, string>> = {
+  ru: "venäjä (русский)",
+  uk: "ukraina (українська)",
+  et: "viro (eesti)",
+  ar: "arabia (العربية, moderni yleisarabia)",
+  fa: "persia (فارسی)",
+  so: "somali (Soomaali)",
+  zh: "kiina (简体中文)",
+  vi: "vietnam (Tiếng Việt)",
+};
+
+/** The feedback language for a request, or Finnish. */
+function feedbackLanguage(value: unknown): Locale {
+  return isLocale(value) && value in EXPLANATION_LANGUAGE ? value : "fi";
+}
+
+function systemPrompt(language: Locale): string {
+  const name = EXPLANATION_LANGUAGE[language];
+  if (!name) {
+    return `${SYSTEM_PROMPT}
+
+Palautekieli: suomi. Kirjoita kaikki kentät suomeksi, selkeällä suomella.`;
+  }
+  return `${SYSTEM_PROMPT}
+
+Palautekieli: ${name}. Opiskelija ymmärtää tätä kieltä paremmin kuin suomea.
+- Kirjoita kentät levelLabel, overall, strengths, tips ja jokaisen korjauksen explanation kielellä ${name}.
+- Kun mainitset kieliopin termin, lisää suomenkielinen termi sulkeisiin, esim. partitiivi tai konsonanttivaihtelu, jotta opiskelija oppii tunnistamaan sen.
+- Kun lainaat suomenkielisiä sanoja tai muotoja selityksessä, kirjoita ne suomeksi sellaisenaan.
+- Kentät original, corrected, polishedText ja improvedAnswer kirjoitetaan AINA suomeksi, palautekielestä riippumatta.`;
+}
 
 export async function POST(request: Request) {
   if (!process.env.ANTHROPIC_API_KEY) {
@@ -150,6 +191,8 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as {
     taskId?: unknown;
     transcript?: unknown;
+    /** Interface locale; picks the language of the explanations. */
+    locale?: unknown;
   } | null;
 
   // The task text is looked up server-side by id, never taken from the client,
@@ -170,15 +213,17 @@ export async function POST(request: Request) {
     );
   }
 
-  // Each rated answer counts toward the free daily limit. The slot is
-  // reserved up front and released if rating fails, so errors don't use it up.
-  // No account needed: signed-out visitors are counted by an anonymous cookie.
-  const release = await reservePractice(await getPracticeSubject(request));
-  if (!release) return dailyLimitReached();
+  // Each rated answer counts toward the free allowance. The slot is reserved
+  // up front and released if rating fails, so errors don't use it up.
+  // Signed-out visitors are counted by an anonymous cookie.
+  const subject = await getPracticeSubject(request);
+  const release = await reservePractice(subject);
+  if (!release) return practiceLimitReached(subject);
 
   try {
-    const res = await rate(task, transcript);
+    const res = await rate(task, transcript, feedbackLanguage(body?.locale));
     if (!res.ok) await release();
+    else after(() => trackRatedAnswer(subject));
     return res;
   } catch (err) {
     await release();
@@ -186,7 +231,23 @@ export async function POST(request: Request) {
   }
 }
 
-async function rate(task: SpeakingTask, transcript: string): Promise<Response> {
+/**
+ * Funnel events for a successful rating: the learner's first rated answer,
+ * and the free limit when this answer used up the last free one.
+ */
+async function trackRatedAnswer(subject: PracticeSubject) {
+  await trackOnce("first_rated_answer", subject);
+  const usage = await getUsage(subject);
+  if (!usage.pro && usage.remaining === 0) {
+    await trackOnce("limit_hit", subject, { wall: limitWall(subject) });
+  }
+}
+
+async function rate(
+  task: SpeakingTask,
+  transcript: string,
+  language: Locale,
+): Promise<Response> {
   const client = new Anthropic();
 
   const response = await client.messages.create({
@@ -195,7 +256,7 @@ async function rate(task: SpeakingTask, transcript: string): Promise<Response> {
     // can get long in Finnish; keep headroom so improvedAnswer/tips near the end
     // of the tool call aren't cut off mid-generation.
     max_tokens: 8192,
-    system: SYSTEM_PROMPT,
+    system: systemPrompt(language),
     tools: [
       {
         name: "anna_palaute",
@@ -239,7 +300,7 @@ Arvioi vastaus ja anna palaute.`,
     );
   }
 
-  return Response.json({ feedback: normalizeFeedback(block.input) });
+  return Response.json({ feedback: { ...normalizeFeedback(block.input), feedbackLanguage: language } });
 }
 
 // The tool schema asks for arrays, but the model occasionally returns a single

@@ -1,0 +1,141 @@
+@import "tailwindcss";
+
+/* YKI Speaking Practice — Nordic design system. Calm paper background, ink
+   typography, hairline structure, one deep-blue accent. Flat surfaces only:
+   no glass, gradients or coloured shadows. See docs/design-system.md.
+   Tokens are registered with Tailwind via @theme (bg-bg, text-ink-900, …). */
+@theme {
+  /* neutrals */
+  --color-bg: #f7f6f2;
+  --color-bg-subtle: #efeee8;
+  --color-surface: #ffffff;
+  --color-ink-900: #17191c;
+  --color-ink-700: #41454b;
+  --color-ink-500: #6b6f76;
+  --color-ink-300: #b4b6ba;
+  --color-line: #e4e2dc;
+
+  /* accent — deep Finnish blue */
+  --color-accent: #1c3d6b;
+  --color-accent-hover: #142e52;
+  --color-accent-soft: #e8edf4;
+  --color-accent-ink: #1c3d6b;
+
+  /* semantic — muted, never loud */
+  --color-success: #2e6a4e;
+  --color-success-soft: #e4efe8;
+  --color-warning: #94600f;
+  --color-warning-soft: #f5ecdc;
+  --color-danger: #a8392c;
+  --color-danger-soft: #f6e4e0;
+
+  /* radius — restrained */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  /* type */
+  --font-sans: var(--font-geist-sans), "Inter", system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  /* motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-rise: rise 400ms var(--ease-out) both;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+html {
+  scroll-padding-top: 88px;
+}
+
+body {
+  background-color: var(--color-bg);
+  color: var(--color-ink-900);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-ink);
+}
+
+/* Horizontal scrollers (category tabs on phones) without a visible bar. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Small uppercase label used across the UI. */
+.label {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-ink-500);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Compatibility: older components may still use .glass / .glass-strong.
+   In the Nordic system these are plain flat surfaces with a hairline. */
+.glass,
+.glass-strong {
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+}
+
+/* --- Interface languages (src/i18n) ----------------------------------- */
+
+/* Arabic and Persian: the Arabic-script face first (its unicode-range covers
+   only Arabic letters, so Latin still falls through to Geist). */
+html:lang(ar),
+html:lang(fa) {
+  --font-sans: var(--font-noto-arabic), var(--font-geist-sans), system-ui, sans-serif;
+}
+
+/* Vietnamese needs stacked diacritics Geist lacks; a system face keeps each
+   word in one font instead of mixing glyphs. Chinese has no Geist coverage
+   either, so it goes to the system CJK face. */
+html:lang(vi) {
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+html:lang(zh) {
+  --font-sans: var(--font-geist-sans), "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+    "Noto Sans CJK SC", system-ui, sans-serif;
+}
+
+/* Uppercase tracked labels read badly in scripts without case. */
+html:lang(ar) .label,
+html:lang(fa) .label,
+html:lang(zh) .label {
+  letter-spacing: 0;
+}
+
+/* Finnish exam content stays left-to-right inside right-to-left pages. */
+[dir="rtl"] [lang="fi"] {
+  direction: ltr;
+  unicode-bidi: isolate;
+}

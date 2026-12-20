@@ -1,0 +1,121 @@
+import type en from "./en";
+
+const vi: typeof en = {
+  hero: {
+    eyebrow: "YKI · Trình độ trung cấp 3–4",
+    lead: "Luyện phần thi nói của kỳ thi YKI. AI chấm câu trả lời của bạn theo thang 1–6 và cho bạn biết cần cải thiện điều gì.",
+    startRandom: "Bắt đầu một bài ngẫu nhiên",
+    browseAll: "Xem tất cả bài",
+    free: {
+      other:
+        "Miễn phí: {n} câu trả lời được chấm, {anon} câu đầu không cần tài khoản. <pro>Pro</pro> không giới hạn, chỉ từ {price} €/tháng, kèm nhận xét đầy đủ, thống kê và bài thi thử.",
+    },
+    steps: [
+      {
+        title: "Chọn bài",
+        text: "Kể chuyện, nêu ý kiến, tình huống hoặc cuộc gọi điện thoại: bốn dạng bài của phần thi nói YKI.",
+      },
+      {
+        title: "Ghi âm câu trả lời",
+        text: "Bạn có thể dùng thời gian suy nghĩ nếu muốn, rồi bắt đầu nói. Thời gian giống như kỳ thi thật.",
+      },
+      {
+        title: "Nhận trình độ của bạn",
+        text: "Trình độ từ 1 đến 6, sửa lỗi từng câu, bản trau chuốt của câu trả lời và các mẹo.",
+      },
+    ],
+  },
+  sample: {
+    label: "Ví dụ về đánh giá của AI",
+    title: "Kết quả mẫu",
+    level: "Trình độ ước tính",
+    meets: "Đạt trình độ trung cấp",
+    correction: "Sửa lỗi",
+  },
+  browser: {
+    heading: "Bài luyện",
+    count: { other: "{n} chủ đề theo kiểu đề thi, chia thành bốn dạng bài." },
+    completed: "Đã hoàn thành",
+    tabsLabel: "Dạng bài",
+    timing: "Thời gian suy nghĩ {prep} giây, thời gian nói {speak}.",
+    howTo: "Cách trả lời bài {category}",
+    search: "Tìm chủ đề",
+    hideCompleted: "Ẩn bài đã hoàn thành",
+    randomTopic: "Chủ đề ngẫu nhiên",
+    noMatch: "Không có chủ đề nào khớp với tìm kiếm.",
+    noMatchHint: "Hãy thử từ khác hoặc xóa tìm kiếm.",
+    allDone: "Bạn đã hoàn thành mọi chủ đề ở đây.",
+    allDoneHint: "Tắt “Ẩn bài đã hoàn thành” để luyện lại.",
+  },
+  task: {
+    completed: "Đã hoàn thành",
+    completedAria: "Đã hoàn thành: {title}",
+    markDone: "Đánh dấu đã hoàn thành",
+    markNotDone: "Đánh dấu chưa hoàn thành",
+    allTasks: "Tất cả bài {category}",
+    ideas: "Ý tưởng nên nói đến",
+    thinkingTime: "Thời gian suy nghĩ",
+    speakingTime: "Thời gian nói",
+    seconds: { other: "{n} giây" },
+    about: "khoảng {time}",
+  },
+  notes: {
+    label: "Ghi chú của bạn",
+    clear: "Xóa",
+    placeholder: "Ghi lại từ khóa và cụm từ bạn muốn dùng. Chúng vẫn hiển thị ở đây khi bạn nói.",
+  },
+  steps: {
+    label: "Tiến trình",
+    prepare: "Chuẩn bị",
+    speak: "Nói",
+    feedback: "Nhận xét",
+    item: "{n}. {label}",
+  },
+  recorder: {
+    label: "Ghi âm",
+    recording: "Đang ghi âm",
+    pastTime: "Đã quá thời gian gợi ý",
+    ofAbout: "trên khoảng {time}",
+    analysing: "Đang phân tích",
+    moment: "Việc này mất một chút thời gian",
+    transcribing: "Đang chuyển giọng nói thành văn bản",
+    rating: "Đang chấm câu trả lời",
+    startSpeaking: "Bắt đầu nói",
+    takeThinking: "Dùng thời gian suy nghĩ ({n} giây)",
+    examNote: "Trong kỳ thi, ghi âm tự động bắt đầu{br} khi hết thời gian suy nghĩ.",
+    startNow: "Bắt đầu nói ngay",
+    autoStart: "Ghi âm tự động bắt đầu lúc 0:00.",
+    stop: "Dừng và nhận nhận xét",
+    speakNaturally: "Hãy nói tự nhiên. Lỗi nhỏ không sao cả.",
+  },
+  mobile: {
+    thinkAria: { other: "Dùng thời gian suy nghĩ ({n} giây)" },
+    think: "Nghĩ {n} giây",
+    thinking: "Suy nghĩ",
+    startNow: "Bắt đầu ngay",
+  },
+  result: {
+    tryAgain: "Thử lại",
+    nextTask: "Bài tiếp theo",
+    savedHistory: "Đã lưu vào lịch sử của bạn.",
+    savedBrowser: "Đã lưu trong trình duyệt này.",
+  },
+  errors: {
+    microphone: "Không thể dùng micrô. Hãy cho phép truy cập micrô trong trình duyệt rồi thử lại.",
+    silence: "Chúng tôi không nghe thấy gì. Hãy kiểm tra micrô rồi thử lại.",
+    tooLong: "Bản ghi âm quá dài. Hãy giữ câu trả lời trong vài phút.",
+    network: "Không kết nối được với dịch vụ nhận dạng giọng nói. Hãy kiểm tra kết nối rồi thử lại.",
+    transcribeLimit: "Bạn đã đạt giới hạn ghi âm của hôm nay. Hãy quay lại vào ngày mai.",
+  },
+  player: {
+    label: "Bản ghi âm của bạn",
+    play: "Phát",
+    pause: "Tạm dừng",
+    seek: "Tua",
+    position: "{current} / {total}",
+    speed: "Tốc độ phát",
+    speedAria: "Tốc độ phát {speed}×",
+  },
+};
+
+export default vi;

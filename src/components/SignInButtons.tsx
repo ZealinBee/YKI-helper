@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { signIn } from "@/lib/auth-client";
 import { btnSecondary } from "@/components/ui";
+import { useI18n } from "@/i18n/client";
 
 type Provider = "google" | "github";
 
-const LABELS: Record<Provider, string> = {
-  google: "Continue with Google",
-  github: "Continue with GitHub",
+const PROVIDER_NAMES: Record<Provider, string> = {
+  google: "Google",
+  github: "GitHub",
 };
 
 function ProviderIcon({ provider }: { provider: Provider }) {
@@ -37,13 +38,17 @@ export default function SignInButtons({
   callbackURL: string;
 }) {
   const [pending, setPending] = useState<Provider | null>(null);
+  const { t, fmt, rich } = useI18n();
   const available = (Object.keys(providers) as Provider[]).filter((p) => providers[p]);
 
   if (available.length === 0) {
     return (
       <p className="rounded-[var(--radius-sm)] border border-line bg-surface px-4 py-3 text-sm text-ink-700">
-        No sign-in providers are configured yet. Add <code className="font-mono">GOOGLE_CLIENT_ID</code>{" "}
-        and <code className="font-mono">GOOGLE_CLIENT_SECRET</code> to <code className="font-mono">.env</code>.
+        {rich(t.site.signIn.noProviders, {}, {
+          id: <code className="font-mono">GOOGLE_CLIENT_ID</code>,
+          secret: <code className="font-mono">GOOGLE_CLIENT_SECRET</code>,
+          env: <code className="font-mono">.env</code>,
+        })}
       </p>
     );
   }
@@ -69,7 +74,9 @@ export default function SignInButtons({
           className={`${btnSecondary} w-full`}
         >
           <ProviderIcon provider={provider} />
-          {pending === provider ? "Redirecting…" : LABELS[provider]}
+          {pending === provider
+            ? t.site.signIn.redirecting
+            : fmt(t.site.signIn.continueWith, { provider: PROVIDER_NAMES[provider] })}
         </button>
       ))}
     </div>

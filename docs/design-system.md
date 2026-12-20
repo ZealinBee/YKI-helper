@@ -2,7 +2,7 @@
 
 > **Product:** A web app for practicing the speaking section of the YKI (Yleinen kielitutkinto) test. AI rates each spoken answer on the 1–6 scale and explains what to improve.
 > **Direction:** Nordic, editorial, premium but plain. Calm paper, ink typography, hairline structure, one deep-blue accent.
-> **Platform:** Web (Next.js + Tailwind v4), light only.
+> **Platform:** Web (Next.js + Tailwind v4), light only, LTR and RTL.
 > **Status:** v1.0. Replaces the earlier warm "liquid glass" draft.
 
 ---
@@ -13,7 +13,7 @@
 2. **Hairlines, not cards.** Structure is drawn with 1px `line` rules. A bordered white surface is used only for a few focal objects (the recorder, the score, the example result).
 3. **One accent, used sparingly.** Deep Finnish blue marks progress and the "improved" side of things. Primary buttons are ink, not blue.
 4. **Flat and quiet.** No glass, blur effects, gradients, glows, coloured shadows, pill badges or bouncy hover lifts.
-5. **Exam content is Finnish, chrome is English.** Everything the learner practices with (tasks, hints, AI feedback, transcripts) is marked `lang="fi"`.
+5. **Exam content is Finnish, chrome is in the learner's language.** The chrome comes in 10 languages (see `docs/i18n.md`); everything the learner practices with (tasks, hints, AI feedback, transcripts) stays Finnish and is marked `lang="fi"`. Use logical (start/end) spacing so Arabic and Persian mirror correctly.
 
 ---
 

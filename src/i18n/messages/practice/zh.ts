@@ -1,0 +1,121 @@
+import type en from "./en";
+
+const zh: typeof en = {
+  hero: {
+    eyebrow: "YKI · 中级 3–4",
+    lead: "练习 YKI 考试的口语部分。AI 按 1–6 级为你的回答评分，并告诉你需要改进的地方。",
+    startRandom: "随机开始一道题",
+    browseAll: "浏览全部题目",
+    free: {
+      other:
+        "免费：{n} 次评分回答，其中前 {anon} 次无需账号。<pro>Pro</pro> 不限次数，每月 {price} 欧元起，包含完整反馈、统计和模拟考试。",
+    },
+    steps: [
+      {
+        title: "选择题目",
+        text: "叙述、观点、情境或电话：YKI 口语考试的四种题型。",
+      },
+      {
+        title: "录下你的回答",
+        text: "可以先用准备时间思考，然后开口说。时间设置与真实考试一致。",
+      },
+      {
+        title: "获得你的等级",
+        text: "1 到 6 级的评分、逐句纠错、润色后的回答以及建议。",
+      },
+    ],
+  },
+  sample: {
+    label: "AI 评分示例",
+    title: "示例结果",
+    level: "预估等级",
+    meets: "达到中级水平",
+    correction: "纠正",
+  },
+  browser: {
+    heading: "题目",
+    count: { other: "共 {n} 个仿真考试话题，分为四种题型。" },
+    completed: "已完成",
+    tabsLabel: "题型",
+    timing: "准备时间 {prep} 秒，答题时间 {speak}。",
+    howTo: "如何回答 {category} 题",
+    search: "搜索话题",
+    hideCompleted: "隐藏已完成",
+    randomTopic: "随机话题",
+    noMatch: "没有符合搜索的话题。",
+    noMatchHint: "换个词试试，或清空搜索。",
+    allDone: "你已完成这里的所有话题。",
+    allDoneHint: "关闭“隐藏已完成”即可再次练习。",
+  },
+  task: {
+    completed: "已完成",
+    completedAria: "已完成：{title}",
+    markDone: "标记为已完成",
+    markNotDone: "标记为未完成",
+    allTasks: "全部 {category} 题",
+    ideas: "可以谈到的要点",
+    thinkingTime: "准备时间",
+    speakingTime: "答题时间",
+    seconds: { other: "{n} 秒" },
+    about: "约 {time}",
+  },
+  notes: {
+    label: "你的笔记",
+    clear: "清空",
+    placeholder: "记下要用的关键词和短语。说话时它们会一直显示在这里。",
+  },
+  steps: {
+    label: "进度",
+    prepare: "准备",
+    speak: "作答",
+    feedback: "反馈",
+    item: "{n}. {label}",
+  },
+  recorder: {
+    label: "录音",
+    recording: "录音中",
+    pastTime: "已超过建议时长",
+    ofAbout: "建议约 {time}",
+    analysing: "分析中",
+    moment: "请稍候",
+    transcribing: "正在转写你的语音",
+    rating: "正在为你的回答评分",
+    startSpeaking: "开始说话",
+    takeThinking: "使用准备时间（{n} 秒）",
+    examNote: "考试中，准备时间结束后{br}会自动开始录音。",
+    startNow: "现在开始说话",
+    autoStart: "倒计时到 0:00 时自动开始录音。",
+    stop: "停止并获取反馈",
+    speakNaturally: "自然地说就好，小错误没关系。",
+  },
+  mobile: {
+    thinkAria: { other: "使用准备时间（{n} 秒）" },
+    think: "准备 {n} 秒",
+    thinking: "准备中",
+    startNow: "立即开始",
+  },
+  result: {
+    tryAgain: "再试一次",
+    nextTask: "下一题",
+    savedHistory: "已保存到你的历史记录。",
+    savedBrowser: "已保存在此浏览器中。",
+  },
+  errors: {
+    microphone: "无法使用麦克风。请在浏览器中允许访问麦克风，然后重试。",
+    silence: "我们没有听到声音。请检查麦克风后重试。",
+    tooLong: "录音太长。请把回答控制在几分钟以内。",
+    network: "无法连接语音识别服务。请检查网络连接后重试。",
+    transcribeLimit: "你已达到今天的录音上限。请明天再来。",
+  },
+  player: {
+    label: "你的录音",
+    play: "播放",
+    pause: "暂停",
+    seek: "播放进度",
+    position: "{current} / {total}",
+    speed: "播放速度",
+    speedAria: "播放速度 {speed}×",
+  },
+};
+
+export default zh;
