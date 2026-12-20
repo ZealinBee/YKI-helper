@@ -325,13 +325,84 @@ function toArray<T>(value: unknown): T[] {
   return [value as T];
 }
 
+// Strict mode keeps the tool input schema-valid, but it can't stop Haiku from
+// writing its own tool-call markup *inside* a string: e.g. improvedAnswer
+// ending in `…pelottavaa.</improvedAnswer>\n<parameter name="tips">["…"]`.
+// Neither speech transcripts nor feedback ever contain tags, so the first
+// tag-like token marks where a field's real content ends.
+const LEAKED_MARKUP = /<\/?[A-Za-z][\w:-]*(?:\s[^<>]*)?>/;
+const LEAKED_PARAMETER = /<parameter name="(\w+)">([\s\S]*?)(?=<\/?parameter\b|<\/?invoke\b|$)/g;
+
+/** Splits a string at leaked markup: the clean text, and the leaked tail. */
+function splitLeak(value: string): [string, string] {
+  const match = LEAKED_MARKUP.exec(value);
+  if (!match) return [value, ""];
+  return [value.slice(0, match.index).trim(), value.slice(match.index)];
+}
+
+/** Recovers `<parameter name="x">value` segments from a leaked tail. */
+function leakedParameters(tail: string): Record<string, unknown> {
+  const found: Record<string, unknown> = {};
+  for (const [, name, text] of tail.matchAll(LEAKED_PARAMETER)) {
+    const trimmed = text.trim();
+    try {
+      found[name] = JSON.parse(trimmed);
+    } catch {
+      found[name] = splitLeak(trimmed)[0];
+    }
+  }
+  return found;
+}
+
+function isEmpty(value: unknown): boolean {
+  return (
+    value === undefined ||
+    value === null ||
+    (typeof value === "string" && !value.trim()) ||
+    (Array.isArray(value) && value.length === 0)
+  );
+}
+
+/** Strips leaked markup from every string, collecting what leaked. */
+function stripLeaks(value: unknown, leaked: Record<string, unknown>): unknown {
+  if (typeof value === "string") {
+    const [clean, tail] = splitLeak(value);
+    if (tail) {
+      for (const [name, v] of Object.entries(leakedParameters(tail))) {
+        if (!(name in leaked)) leaked[name] = v;
+      }
+    }
+    return clean;
+  }
+  if (Array.isArray(value)) {
+    return value.map((v) => stripLeaks(v, leaked)).filter((v) => !isEmpty(v));
+  }
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([k, v]) => [k, stripLeaks(v, leaked)]),
+    );
+  }
+  return value;
+}
+
 function normalizeFeedback(input: unknown): Record<string, unknown> {
-  const raw = (input ?? {}) as Record<string, unknown>;
+  const leaked: Record<string, unknown> = {};
+  const raw = stripLeaks(input ?? {}, leaked) as Record<string, unknown>;
+  // A field the model "wrote" inside another string is used only when the
+  // real one came back empty, and only for the free-text fields.
+  for (const field of ["overall", "polishedText", "improvedAnswer", "strengths", "tips"]) {
+    if (isEmpty(raw[field]) && !isEmpty(leaked[field])) {
+      raw[field] = stripLeaks(leaked[field], {});
+    }
+  }
+  if (Object.keys(leaked).length > 0) {
+    console.warn("evaluate: stripped leaked tool markup", Object.keys(leaked));
+  }
   return {
     ...raw,
-    strengths: toArray<string>(raw.strengths),
+    strengths: toArray<string>(raw.strengths).filter((s) => typeof s === "string"),
     corrections: toArray<Record<string, unknown>>(raw.corrections),
-    tips: toArray<string>(raw.tips),
+    tips: toArray<string>(raw.tips).filter((s) => typeof s === "string"),
     polishedText: typeof raw.polishedText === "string" ? raw.polishedText : "",
     improvedAnswer: typeof raw.improvedAnswer === "string" ? raw.improvedAnswer : "",
   };
