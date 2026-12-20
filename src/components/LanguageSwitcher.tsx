@@ -61,13 +61,29 @@ export function FooterLanguageSwitcher() {
     <label className="inline-flex items-center gap-2">
       <GlobeIcon className="h-4 w-4 shrink-0" />
       <span className="sr-only">{t.common.language.label}</span>
-      <select
-        value={locale}
-        onChange={(e) => chooseLocale(e.target.value)}
-        className="h-9 cursor-pointer rounded-md border border-line bg-surface px-2 text-sm text-ink-700 transition-colors duration-150 hover:border-ink-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-      >
-        <Options />
-      </select>
+      {/* The browser's own select chrome (glossy arrow, uneven padding) is
+          replaced with a flat hairline control and a small chevron. */}
+      <span className="relative inline-flex">
+        <select
+          value={locale}
+          onChange={(e) => chooseLocale(e.target.value)}
+          className="h-8 cursor-pointer appearance-none rounded-md border border-line bg-surface py-0 pr-8 pl-2.5 text-sm text-ink-700 transition-colors duration-150 hover:border-ink-300 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rtl:pr-2.5 rtl:pl-8"
+        >
+          <Options />
+        </select>
+        <svg
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 text-ink-500 rtl:right-auto rtl:left-2.5"
+        >
+          <path d="m4 6 4 4 4-4" />
+        </svg>
+      </span>
     </label>
   );
 }
