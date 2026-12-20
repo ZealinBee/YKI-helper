@@ -36,6 +36,14 @@ export function stripeAuthPlugin() {
     stripeClient,
     stripeWebhookSecret: webhookSecret,
     createCustomerOnSignUp: true,
+    // The plugin only handles subscription-mode checkouts; one-off YKI Prep
+    // Pass payments (payment mode) are granted here.
+    onEvent: async (event) => {
+      if (event.type !== "checkout.session.completed") return;
+      // Imported lazily: prep-pass imports this module.
+      const { grantPrepPass } = await import("@/lib/prep-pass");
+      await grantPrepPass(event.data.object);
+    },
     subscription: {
       enabled: true,
       plans: [

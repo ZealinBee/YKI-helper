@@ -50,6 +50,13 @@
       "when": 1797601996630,
       "tag": "0006_practice_sessions_no_audio",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797756409370,
+      "tag": "0007_prep_pass_and_funnel_events",
+      "breakpoints": true
     }
   ]
 }

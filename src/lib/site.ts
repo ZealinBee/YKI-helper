@@ -37,6 +37,14 @@ export const FREE_DAILY_LIMIT = 2;
 /** Pro prices in EUR, as shown on /pricing. */
 export const PRO_PRICES = { monthly: 3, yearly: 25 };
 
+/**
+ * One-off Pro pass: pay once (card or MobilePay), no renewal. MobilePay can't
+ * do recurring payments on Stripe, so this is how MobilePay users get Pro.
+ * The charged amount comes from the Stripe price (lookup key
+ * `yki_prep_pass_45d`); keep `price` here in sync for the copy.
+ */
+export const PREP_PASS = { name: "YKI Prep Pass", price: 4, days: 45 };
+
 // Absolute origin used for canonical URLs, the sitemap and OG images. Set
 // NEXT_PUBLIC_SITE_URL to override. Production builds default to the www
 // domain explicitly, rather than VERCEL_PROJECT_PRODUCTION_URL, which is the
