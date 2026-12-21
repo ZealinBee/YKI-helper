@@ -26,6 +26,7 @@ import {
   type ReactNode,
 } from "react";
 import FeedbackView from "@/components/FeedbackView";
+import IntentLink from "@/components/IntentLink";
 import ResultUpsell from "@/components/ResultUpsell";
 import UsageNotice, { freeLimitText, usePracticeUsage } from "@/components/UsageNotice";
 import {
@@ -530,6 +531,7 @@ function Hero({ onRandom }: { onRandom: () => void }) {
               {
                 pro: (chunk) => (
                   <Link
+                    prefetch={false}
                     href="/pricing"
                     className="font-medium text-ink-900 underline underline-offset-4 hover:text-accent"
                   >
@@ -867,7 +869,7 @@ function TaskRow({
   const { t, fmt, locale } = useI18n();
   return (
     <li className="relative border-b border-line">
-      <Link
+      <IntentLink
         href={taskPath(task)}
         className="group flex w-full items-start gap-4 py-5 pe-12 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
       >
@@ -896,7 +898,7 @@ function TaskRow({
           size={18}
           className="mt-1 shrink-0 -translate-x-1 text-ink-300 opacity-0 transition-[opacity,transform] duration-150 group-hover:translate-x-0 group-hover:opacity-100 rtl:translate-x-1 rtl:group-hover:translate-x-0"
         />
-      </Link>
+      </IntentLink>
       {/* Sibling of the row link (interactive elements can't nest). */}
       <button
         type="button"

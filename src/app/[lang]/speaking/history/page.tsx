@@ -149,7 +149,7 @@ export default function SpeakingHistory() {
             <p className="mt-5 max-w-[36rem] text-lg leading-relaxed text-ink-500">
               {sessionPending ? th.intro : userId ? th.introSignedIn : th.introSignedOut}
             </p>
-            <Link href="/stats" className={`${btnText} mt-4`}>
+            <Link prefetch={false} href="/stats" className={`${btnText} mt-4`}>
               {th.seeStats}{" "}
               <span aria-hidden="true" className="inline-block rtl:-scale-x-100">
                 →

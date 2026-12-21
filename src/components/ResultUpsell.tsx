@@ -58,6 +58,7 @@ export default function ResultUpsell({
             </p>
           </div>
           <Link
+            prefetch={false}
             href={`/sign-in?next=${encodeURIComponent("/speaking/history")}`}
             className={`${btnPrimary} shrink-0`}
           >

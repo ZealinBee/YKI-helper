@@ -55,7 +55,7 @@ function Locked({ signedIn, i18n }: { signedIn: boolean; i18n: ServerI18n }) {
       </div>
 
       <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:items-center">
-        <Link href="/pricing" className={btnPrimary}>
+        <Link prefetch={false} href="/pricing" className={btnPrimary}>
           {m.locked.getPro}
         </Link>
         <Link href="/speaking" className={btnSecondary}>
@@ -69,6 +69,7 @@ function Locked({ signedIn, i18n }: { signedIn: boolean; i18n: ServerI18n }) {
               {rich(m.locked.alreadyPro, {
                 link: (chunk) => (
                   <Link
+                    prefetch={false}
                     href={`/sign-in?next=${encodeURIComponent("/mock-exam")}`}
                     className="text-ink-900 underline underline-offset-4 hover:text-accent"
                   >

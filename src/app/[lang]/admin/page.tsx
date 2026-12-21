@@ -84,6 +84,7 @@ function RangeTabs({ active }: { active: Range["key"] }) {
         const on = r.key === active;
         return (
           <Link
+            prefetch={false}
             key={r.key}
             href={r.key === "30d" ? "/admin" : `/admin?range=${r.key}`}
             aria-current={on ? "page" : undefined}

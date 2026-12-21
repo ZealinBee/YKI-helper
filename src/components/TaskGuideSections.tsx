@@ -3,6 +3,7 @@
 // They give each page real, crawlable content and link the task pages together.
 
 import Link from "next/link";
+import IntentLink from "@/components/IntentLink";
 import { container } from "@/components/ui";
 import { getI18n } from "@/i18n/dictionary";
 import {
@@ -122,7 +123,7 @@ export function RelatedTasks({
         <ul className="mt-8 grid grid-cols-1 border-t border-line md:grid-cols-2 md:gap-x-12">
           {related.map((t) => (
             <li key={t.id} className="border-b border-line">
-              <Link href={taskPath(t)} className="group block py-5">
+              <IntentLink href={taskPath(t)} className="group block py-5">
                 <span
                   lang="fi"
                   className="block text-[17px] font-medium text-ink-900 transition-colors duration-150 group-hover:text-accent"
@@ -132,7 +133,7 @@ export function RelatedTasks({
                 <span lang="fi" className="mt-1 line-clamp-2 text-[15px] leading-relaxed text-ink-500">
                   {t.prompt}
                 </span>
-              </Link>
+              </IntentLink>
             </li>
           ))}
         </ul>

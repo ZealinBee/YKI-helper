@@ -109,12 +109,12 @@ export default function UsageNotice({ usage }: { usage: PracticeUsage | null }) 
   const out = usage.remaining === 0;
   const tags = {
     signin: (chunk: ReactNode) => (
-      <Link href={`/sign-in?next=${encodeURIComponent(pathname)}`} className={linkCls}>
+      <Link prefetch={false} href={`/sign-in?next=${encodeURIComponent(pathname)}`} className={linkCls}>
         {chunk}
       </Link>
     ),
     pro: (chunk: ReactNode) => (
-      <Link href="/pricing" className={linkCls}>
+      <Link prefetch={false} href="/pricing" className={linkCls}>
         {chunk}
       </Link>
     ),

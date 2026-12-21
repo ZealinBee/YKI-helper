@@ -14,16 +14,18 @@ import { container } from "@/components/ui";
 import { usePublicPathname, useI18n } from "@/i18n/client";
 
 // Breakpoints leave room for the longest translations (Russian, Vietnamese)
-// next to the language switcher and Sign in.
+// next to the language switcher and Sign in. `dynamic` marks pages rendered
+// per request: prefetching them only fetches the shared layout the browser
+// already has, yet costs a function call on every page view, so it's off.
 const NAV = [
   { href: "/speaking", key: "practice" },
   // Hidden on phones and small tablets, where the bar has no room; the footer links it too.
   { href: "/yki-speaking-test", key: "guide", className: "max-md:hidden" },
   // Narrower screens reach it from the account menu and the history page.
-  { href: "/mock-exam", key: "mockExam", className: "max-lg:hidden" },
+  { href: "/mock-exam", key: "mockExam", className: "max-lg:hidden", dynamic: true },
   { href: "/speaking/history", key: "history" },
   // Narrower screens reach it from the account menu and the history page.
-  { href: "/stats", key: "stats", className: "max-lg:hidden" },
+  { href: "/stats", key: "stats", className: "max-lg:hidden", dynamic: true },
 ] as const;
 
 // "Practice" covers the task-type hubs and task pages too, but not history.
@@ -74,6 +76,7 @@ export default function SiteHeader() {
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={"dynamic" in item ? false : undefined}
                 aria-current={active ? "page" : undefined}
                 className={`${"className" in item ? item.className : ""} ${linkBase} ${
                   active ? activeCls : "text-ink-500 hover:text-ink-900"
@@ -85,6 +88,7 @@ export default function SiteHeader() {
           })}
           {showPro ? (
             <Link
+              prefetch={false}
               href="/pricing"
               aria-current={pathname === "/pricing" ? "page" : undefined}
               className={`${linkBase} ${

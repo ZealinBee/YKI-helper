@@ -116,6 +116,7 @@ function RangeTabs({ i18n: { t }, active }: { i18n: ServerI18n; active: RangeKey
         const on = r.key === active;
         return (
           <Link
+            prefetch={false}
             key={r.key}
             href={r.key === "all" ? "/stats" : `/stats?range=${r.key}`}
             aria-current={on ? "page" : undefined}
@@ -175,7 +176,7 @@ function Locked({
         </ul>
 
         <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:items-center">
-          <Link href="/pricing" className={btnPrimary}>
+          <Link prefetch={false} href="/pricing" className={btnPrimary}>
             {t.stats.locked.getPro}
           </Link>
           <Link href="/speaking/history" className={btnSecondary}>
@@ -189,6 +190,7 @@ function Locked({
                 {rich(t.stats.locked.alreadyPro, {
                   link: (chunk) => (
                     <Link
+                      prefetch={false}
                       href={`/sign-in?next=${encodeURIComponent("/stats")}`}
                       className="text-ink-900 underline underline-offset-4 hover:text-accent"
                     >

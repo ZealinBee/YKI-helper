@@ -67,7 +67,7 @@ export default async function TermsPage({ params }: PageProps<"/[lang]/tos">) {
           Pro removes that limit.
         </p>
         <p>
-          Pro costs the price shown on the <Link href="/pricing">pricing page</Link> when you subscribe,
+          Pro costs the price shown on the <Link prefetch={false} href="/pricing">pricing page</Link> when you subscribe,
           billed monthly or yearly in euros. Prices include any applicable VAT unless stated otherwise.
           Payments are processed by Stripe.
         </p>

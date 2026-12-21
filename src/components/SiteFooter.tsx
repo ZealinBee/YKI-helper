@@ -49,7 +49,7 @@ export default function SiteFooter({ lang }: { lang: string }) {
               </Link>
             </li>
             <li>
-              <Link href="/pricing" className={linkCls}>
+              <Link prefetch={false} href="/pricing" className={linkCls}>
                 {f.pricing}
               </Link>
             </li>

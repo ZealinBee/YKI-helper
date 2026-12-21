@@ -343,7 +343,7 @@ function ProLock({
           <p className="label">Pro</p>
           <p className="mt-2 text-[17px] font-medium text-ink-900">{title}</p>
           <p className="mt-1.5 text-[15px] leading-relaxed text-ink-500">{body}</p>
-          <Link href="/pricing" className={`${btnPrimary} mt-5`}>
+          <Link prefetch={false} href="/pricing" className={`${btnPrimary} mt-5`}>
             {t.feedback.lock.getPro}
           </Link>
           <p className="mt-3 text-sm text-ink-500">

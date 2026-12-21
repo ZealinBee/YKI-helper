@@ -90,7 +90,7 @@ export default function StatsTeaser({ stats }: { stats: Stats }) {
           ))}
         </ul>
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center">
-          <Link href="/pricing" className={btnPrimary}>
+          <Link prefetch={false} href="/pricing" className={btnPrimary}>
             {tt.unlock}
           </Link>
           <p className="text-sm text-ink-500">{fmt(tt.price, { price: PRO_PRICES.monthly })}</p>

@@ -203,7 +203,7 @@ export default async function SpeakingPage({ params }: PageProps<"/[lang]/speaki
                   ))}
                 </ul>
                 {plan.id === "pro" ? (
-                  <Link href="/pricing" className={`${btnPrimary} mt-6`}>
+                  <Link prefetch={false} href="/pricing" className={`${btnPrimary} mt-6`}>
                     {copy.plans.pro.cta}
                   </Link>
                 ) : null}

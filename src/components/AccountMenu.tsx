@@ -57,6 +57,7 @@ export default function AccountMenu() {
     if (pathname === "/sign-in") return null;
     return (
       <Link
+        prefetch={false}
         href={`/sign-in?next=${encodeURIComponent(pathname)}`}
         className="inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full bg-accent px-3 text-sm min-[400px]:px-3.5 sm:h-10 sm:px-4 font-medium text-white shadow-[0_8px_20px_-10px_rgba(224,122,75,0.7)] transition-colors duration-150 ease-out hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
       >
@@ -96,12 +97,13 @@ export default function AccountMenu() {
           </div>
           <div className="my-1 h-px bg-line" />
           {pro ? (
-            <Link href="/pricing" role="menuitem" onClick={() => setOpen(false)} className={itemCls}>
+            <Link prefetch={false} href="/pricing" role="menuitem" onClick={() => setOpen(false)} className={itemCls}>
               {t.site.account.planBilling}
               <span className="text-xs font-normal text-ink-500">Pro</span>
             </Link>
           ) : (
             <Link
+              prefetch={false}
               href="/pricing"
               role="menuitem"
               onClick={() => setOpen(false)}
@@ -113,11 +115,11 @@ export default function AccountMenu() {
               </span>
             </Link>
           )}
-          <Link href="/stats" role="menuitem" onClick={() => setOpen(false)} className={itemCls}>
+          <Link prefetch={false} href="/stats" role="menuitem" onClick={() => setOpen(false)} className={itemCls}>
             {t.site.account.statistics}
             {pro ? null : <span className="label !text-[10px]">Pro</span>}
           </Link>
-          <Link href="/mock-exam" role="menuitem" onClick={() => setOpen(false)} className={itemCls}>
+          <Link prefetch={false} href="/mock-exam" role="menuitem" onClick={() => setOpen(false)} className={itemCls}>
             {t.site.account.mockExam}
             {pro ? null : <span className="label !text-[10px]">Pro</span>}
           </Link>
