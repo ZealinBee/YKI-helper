@@ -39,6 +39,15 @@ const en = {
     /** {price} is the monthly price in euros, e.g. 3. */
     fromPrice: "From €{price}/month.",
   },
+  /** Leave one answer out of the statistics, or put it back (result screen and history). */
+  statsToggle: {
+    exclude: "Don't include in statistics",
+    include: "Include in statistics",
+    excludedNote: "This answer isn't included in your statistics.",
+    /** Tag on a history row that isn't counted. */
+    excludedBadge: "Not in statistics",
+    error: "This change couldn't be saved. Check your connection and try again.",
+  },
   history: {
     eyebrow: "History",
     title: "Your practice sessions",

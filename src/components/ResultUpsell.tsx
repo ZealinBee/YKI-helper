@@ -11,7 +11,7 @@ import StatsTeaser, { TEASER_MIN_SESSIONS } from "@/components/StatsTeaser";
 import type { PracticeUsage } from "@/components/UsageNotice";
 import { btnPrimary } from "@/components/ui";
 import { useI18n } from "@/i18n/client";
-import { listSessions } from "@/lib/recordings";
+import { countedInStats, listSessions } from "@/lib/recordings";
 import { computeStats, type Stats } from "@/lib/stats";
 
 export default function ResultUpsell({
@@ -32,7 +32,8 @@ export default function ResultUpsell({
     if (!free) return;
     let live = true;
     listSessions(userId)
-      .then((sessions) => {
+      .then((all) => {
+        const sessions = countedInStats(all);
         if (live) setStats(sessions.length >= TEASER_MIN_SESSIONS ? computeStats(sessions) : null);
       })
       .catch(() => {});

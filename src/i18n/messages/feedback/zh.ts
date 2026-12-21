@@ -29,6 +29,13 @@ const zh: typeof en = {
     getPro: "获取 Pro",
     fromPrice: "每月 €{price} 起。",
   },
+  statsToggle: {
+    exclude: "不计入统计",
+    include: "计入统计",
+    excludedNote: "这次回答不计入你的统计。",
+    excludedBadge: "不计入统计",
+    error: "无法保存此更改。请检查网络连接后重试。",
+  },
   history: {
     eyebrow: "历史记录",
     title: "你的练习记录",

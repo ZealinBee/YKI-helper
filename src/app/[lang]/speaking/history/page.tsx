@@ -10,14 +10,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import FeedbackView from "@/components/FeedbackView";
+import StatsInclusionToggle from "@/components/StatsInclusionToggle";
 import { usePracticeUsage } from "@/components/UsageNotice";
 import { btnPrimary, btnText, container, linkQuiet } from "@/components/ui";
 import { useI18n } from "@/i18n/client";
 import { useSession } from "@/lib/auth-client";
 import {
+  countedInStats,
   deleteSession,
   listSessions,
   loadSession,
+  setExcludedFromStats,
   type SessionDetail,
   type SessionSummary,
 } from "@/lib/recordings";
@@ -122,6 +125,12 @@ export default function SpeakingHistory() {
     await refresh();
   }
 
+  async function changeExcluded(id: string, excluded: boolean) {
+    await setExcludedFromStats(id, userId, excluded);
+    setSelected((s) => (s?.id === id ? { ...s, excludeFromStats: excluded } : s));
+    setSummaries((list) => list?.map((s) => (s.id === id ? { ...s, excludeFromStats: excluded } : s)) ?? list);
+  }
+
   return (
     <main className={`${container} flex-1 pt-8 pb-24 sm:pt-10`}>
       {actionError ? (
@@ -138,6 +147,7 @@ export default function SpeakingHistory() {
           audioUrl={audioUrl}
           onBack={closeRecording}
           onDelete={() => void removeRecording(selected)}
+          onChangeExcluded={(excluded) => changeExcluded(selected.id, excluded)}
         />
       ) : (
         <div className="pt-8 sm:pt-14">
@@ -240,18 +250,24 @@ function HistoryList({
     );
   }
 
-  const avg =
-    summaries.reduce((sum, s) => sum + s.feedback.level, 0) / summaries.length;
-  const best = Math.max(...summaries.map((s) => s.feedback.level));
-  const totalSeconds = summaries.reduce((sum, s) => sum + s.durationSeconds, 0);
+  // The summary leaves out sessions the learner excluded from their statistics.
+  const counted = countedInStats(summaries);
+  const avg = counted.length
+    ? counted.reduce((sum, s) => sum + s.feedback.level, 0) / counted.length
+    : null;
+  const best = counted.length ? Math.max(...counted.map((s) => s.feedback.level)) : null;
+  const totalSeconds = counted.reduce((sum, s) => sum + s.durationSeconds, 0);
 
   return (
     <>
       <dl className="grid grid-cols-2 border-y border-line md:grid-cols-4">
         {[
-          [th.stats.sessions, String(summaries.length)],
-          [th.stats.averageLevel, number(avg, { minimumFractionDigits: 1, maximumFractionDigits: 1 })],
-          [th.stats.bestLevel, String(best)],
+          [th.stats.sessions, String(counted.length)],
+          [
+            th.stats.averageLevel,
+            avg === null ? "–" : number(avg, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+          ],
+          [th.stats.bestLevel, best === null ? "–" : String(best)],
           [th.stats.timeSpeaking, formatDuration(totalSeconds)],
         ].map(([label, value]) => (
           <div
@@ -304,6 +320,11 @@ function HistoryList({
                     <span>{formatDate(s.createdAt, intl)}</span>
                     <span className="tabular-nums">{formatDuration(s.durationSeconds)}</span>
                   </span>
+                  {s.excludeFromStats ? (
+                    <span className="mt-2 inline-block rounded-sm border border-line px-1.5 py-0.5 text-xs text-ink-500">
+                      {t.feedback.statsToggle.excludedBadge}
+                    </span>
+                  ) : null}
                 </span>
                 <span className="hidden text-end text-sm text-ink-500 sm:block">
                   <span className="block">{formatDate(s.createdAt, intl)}</span>
@@ -342,11 +363,13 @@ function ReviewView({
   audioUrl,
   onBack,
   onDelete,
+  onChangeExcluded,
 }: {
   recording: SessionDetail;
   audioUrl: string | null;
   onBack: () => void;
   onDelete: () => void;
+  onChangeExcluded: (excluded: boolean) => Promise<void>;
 }) {
   const { usage } = usePracticeUsage();
   const { t, intl } = useI18n();
@@ -403,17 +426,24 @@ function ReviewView({
           audioUrl={audioUrl}
           locked={usage ? !usage.pro : false}
           footer={
-            <div className="flex flex-col-reverse gap-3 border-t border-line pt-8 sm:flex-row sm:items-center sm:justify-between">
-              <button
-                type="button"
-                onClick={() => {
-                  if (window.confirm(th.confirmDelete)) onDelete();
-                }}
-                className="inline-flex h-11 items-center gap-2 self-start rounded-md px-1 text-[15px] text-ink-500 transition-colors hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger sm:self-auto"
-              >
-                <TrashIcon size={16} />
-                {th.deleteSession}
-              </button>
+            <div className="flex flex-col-reverse gap-3 border-t border-line pt-8 sm:flex-row sm:items-start sm:justify-between">
+              <div className="flex flex-col items-start gap-1 sm:flex-row sm:gap-6">
+                <StatsInclusionToggle
+                  key={recording.id}
+                  excluded={Boolean(recording.excludeFromStats)}
+                  onChange={onChangeExcluded}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (window.confirm(th.confirmDelete)) onDelete();
+                  }}
+                  className="inline-flex h-11 items-center gap-2 rounded-md px-1 text-[15px] text-ink-500 transition-colors hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger"
+                >
+                  <TrashIcon size={16} />
+                  {th.deleteSession}
+                </button>
+              </div>
               <Link href="/speaking" className={btnPrimary}>
                 {th.practiceNew}
               </Link>

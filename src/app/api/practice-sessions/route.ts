@@ -3,7 +3,7 @@
 //   GET   lists them, newest first.
 //   POST  JSON session saves one. Idempotent on the session id, so a retried
 //         upload is harmless.
-// Deletion lives in ./[id].
+// Deletion and the "include in statistics" toggle live in ./[id].
 
 import { count, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -34,6 +34,7 @@ const SUMMARY_COLUMNS = {
   feedback: practiceSession.feedback,
   durationSeconds: practiceSession.durationSeconds,
   createdAt: practiceSession.createdAt,
+  excludeFromStats: practiceSession.excludeFromStats,
 };
 
 export async function GET(request: Request) {
@@ -139,6 +140,7 @@ export async function POST(request: Request) {
       feedback,
       durationSeconds,
       createdAt: Math.round(createdAt),
+      excludeFromStats: meta.excludeFromStats === true,
     })
     .onConflictDoNothing();
   return Response.json({ ok: true }, { status: 201 });

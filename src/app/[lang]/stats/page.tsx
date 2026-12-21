@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { practiceSession } from "@/db/schema";
 import StatsView from "@/components/stats/StatsView";
@@ -38,6 +38,7 @@ function parseRange(value: string | string[] | undefined): (typeof RANGES)[numbe
   return RANGES.find((r) => r.key === v) ?? RANGES[0];
 }
 
+/** The learner's sessions, minus the ones they chose to leave out of their statistics. */
 async function loadSessions(userId: string): Promise<StatSession[]> {
   return db
     .select({
@@ -51,7 +52,7 @@ async function loadSessions(userId: string): Promise<StatSession[]> {
       createdAt: practiceSession.createdAt,
     })
     .from(practiceSession)
-    .where(eq(practiceSession.userId, userId))
+    .where(and(eq(practiceSession.userId, userId), eq(practiceSession.excludeFromStats, false)))
     .orderBy(desc(practiceSession.createdAt));
 }
 

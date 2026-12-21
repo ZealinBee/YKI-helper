@@ -31,6 +31,13 @@ const fi: typeof en = {
     getPro: "Hanki Pro",
     fromPrice: "Alkaen {price} € / kk.",
   },
+  statsToggle: {
+    exclude: "Älä laske tilastoihin",
+    include: "Laske tilastoihin",
+    excludedNote: "Tätä vastausta ei lasketa tilastoihisi.",
+    excludedBadge: "Ei tilastoissa",
+    error: "Muutosta ei voitu tallentaa. Tarkista yhteys ja yritä uudelleen.",
+  },
   history: {
     eyebrow: "Historia",
     title: "Sinun harjoituksesi",

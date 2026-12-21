@@ -4,7 +4,7 @@
 // recorded in (see src/lib/recordings.ts). Signed-out sessions live only in
 // IndexedDB and are uploaded here, minus the audio, when the learner signs in.
 
-import { bigint, index, jsonb, pgTable, real, text } from "drizzle-orm/pg-core";
+import { bigint, boolean, index, jsonb, pgTable, real, text } from "drizzle-orm/pg-core";
 import type { Feedback, TaskCategory } from "@/lib/speaking-tasks";
 import { user } from "./auth-schema";
 
@@ -23,6 +23,8 @@ export const practiceSession = pgTable(
     transcript: text("transcript").notNull(),
     feedback: jsonb("feedback").$type<Feedback>().notNull(),
     durationSeconds: real("duration_seconds").notNull(),
+    /** The learner chose to leave this answer out of their statistics. */
+    excludeFromStats: boolean("exclude_from_stats").notNull().default(false),
     /** Epoch milliseconds, matching the IndexedDB format. */
     createdAt: bigint("created_at", { mode: "number" }).notNull(),
   },

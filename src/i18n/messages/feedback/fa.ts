@@ -31,6 +31,13 @@ const fa: typeof en = {
     getPro: "Pro را بگیرید",
     fromPrice: "از {price} یورو در ماه.",
   },
+  statsToggle: {
+    exclude: "در آمار حساب نشود",
+    include: "در آمار حساب شود",
+    excludedNote: "این پاسخ در آمار شما حساب نمی‌شود.",
+    excludedBadge: "خارج از آمار",
+    error: "تغییر ذخیره نشد. اتصال خود را بررسی کنید و دوباره امتحان کنید.",
+  },
   history: {
     eyebrow: "تاریخچه",
     title: "جلسه‌های تمرین شما",

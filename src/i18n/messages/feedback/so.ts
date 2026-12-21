@@ -31,6 +31,13 @@ const so: typeof en = {
     getPro: "Hel Pro",
     fromPrice: "Laga bilaabo €{price} bishii.",
   },
+  statsToggle: {
+    exclude: "Ha lagu darin tirakoobka",
+    include: "Ku dar tirakoobka",
+    excludedNote: "Jawaabtan laguma darin tirakoobkaaga.",
+    excludedBadge: "Kuma jirto tirakoobka",
+    error: "Isbeddelka lama kaydin karin. Hubi xiriirka oo mar kale isku day.",
+  },
   history: {
     eyebrow: "Taariikh",
     title: "Tababaradaada",

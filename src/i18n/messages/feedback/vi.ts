@@ -30,6 +30,13 @@ const vi: typeof en = {
     getPro: "Nâng cấp Pro",
     fromPrice: "Từ {price} €/tháng.",
   },
+  statsToggle: {
+    exclude: "Không tính vào thống kê",
+    include: "Tính vào thống kê",
+    excludedNote: "Câu trả lời này không được tính vào thống kê của bạn.",
+    excludedBadge: "Không tính vào thống kê",
+    error: "Không thể lưu thay đổi. Hãy kiểm tra kết nối và thử lại.",
+  },
   history: {
     eyebrow: "Lịch sử",
     title: "Các buổi luyện tập của bạn",

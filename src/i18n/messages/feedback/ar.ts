@@ -35,6 +35,13 @@ const ar: typeof en = {
     getPro: "احصل على Pro",
     fromPrice: "ابتداءً من {price} € شهريًا.",
   },
+  statsToggle: {
+    exclude: "عدم احتسابها في الإحصاءات",
+    include: "احتسابها في الإحصاءات",
+    excludedNote: "هذه الإجابة غير محتسبة في إحصاءاتك.",
+    excludedBadge: "خارج الإحصاءات",
+    error: "تعذّر حفظ التغيير. تحقّق من الاتصال وحاول مرة أخرى.",
+  },
   history: {
     eyebrow: "السجل",
     title: "جلسات التدريب",

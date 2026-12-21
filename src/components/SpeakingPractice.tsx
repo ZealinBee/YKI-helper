@@ -26,6 +26,7 @@ import {
   type ReactNode,
 } from "react";
 import FeedbackView from "@/components/FeedbackView";
+import StatsInclusionToggle from "@/components/StatsInclusionToggle";
 import IntentLink from "@/components/IntentLink";
 import ResultUpsell from "@/components/ResultUpsell";
 import UsageNotice, { freeLimitText, usePracticeUsage } from "@/components/UsageNotice";
@@ -39,7 +40,7 @@ import {
   linkQuiet,
 } from "@/components/ui";
 import { useSession } from "@/lib/auth-client";
-import { saveSession, uploadPendingSessions } from "@/lib/recordings";
+import { saveSession, setExcludedFromStats, uploadPendingSessions } from "@/lib/recordings";
 import { getTaskNotes, setTaskNotes } from "@/lib/task-notes";
 import { FREE_PLAN, PRO_PRICES, freeLimitMessage } from "@/lib/site";
 import { useI18n, type ClientI18n } from "@/i18n/client";
@@ -156,6 +157,9 @@ export default function SpeakingPractice({
   // Bumped after each session is saved, so the result view's stats preview
   // can include it.
   const [savedVersion, setSavedVersion] = useState(0);
+  // The answer on the result screen once it's saved, and whether the learner
+  // has left it out of their statistics.
+  const [savedAnswer, setSavedAnswer] = useState<{ id: string; excluded: boolean } | null>(null);
 
   // Once signed in, merge the done-marks made in this browser into the
   // account (and pull in marks from other devices), and upload sessions saved
@@ -326,6 +330,7 @@ export default function SpeakingPractice({
 
   async function handleFinish(blob: Blob) {
     if (!task) return;
+    setSavedAnswer(null);
     try {
       setStatusLabel("transcribing");
       const form = new FormData();
@@ -366,9 +371,10 @@ export default function SpeakingPractice({
       // signed in) so it can be reopened from the history view on any device.
       // A save failure shouldn't wreck the result the learner is already
       // looking at, so it's best-effort.
+      const id = crypto.randomUUID();
       try {
         await saveSession({
-          id: crypto.randomUUID(),
+          id,
           taskId: task.id,
           taskTitle: task.title,
           taskCategory: task.category,
@@ -381,6 +387,7 @@ export default function SpeakingPractice({
           createdAt: Date.now(),
         }, userId);
         setSavedVersion((v) => v + 1);
+        setSavedAnswer({ id, excluded: false });
       } catch (saveErr) {
         console.error("Saving the recording failed", saveErr);
       }
@@ -429,6 +436,19 @@ export default function SpeakingPractice({
           notice={<UsageNotice usage={usage} />}
           upsell={<ResultUpsell usage={usage} userId={userId} savedVersion={savedVersion} />}
           savedLabel={usage?.signedIn ? t.practice.result.savedHistory : t.practice.result.savedBrowser}
+          statsToggle={
+            savedAnswer ? (
+              <StatsInclusionToggle
+                key={savedAnswer.id}
+                excluded={savedAnswer.excluded}
+                onChange={async (excluded) => {
+                  await setExcludedFromStats(savedAnswer.id, userId, excluded);
+                  setSavedAnswer({ id: savedAnswer.id, excluded });
+                  setSavedVersion((v) => v + 1);
+                }}
+              />
+            ) : null
+          }
           locked={usage ? !usage.pro : false}
           isDone={Boolean(done[task.id])}
           onToggleDone={() => toggleDone(task)}
@@ -938,6 +958,7 @@ function PracticeView({
   locked,
   upsell,
   savedLabel,
+  statsToggle,
 }: {
   task: SpeakingTask;
   phase: Phase;
@@ -962,6 +983,8 @@ function PracticeView({
   /** Free plan: sign-in and Pro prompts shown under the result. */
   upsell: React.ReactNode;
   savedLabel: string;
+  /** Leave this answer out of the statistics (shown once it's saved). */
+  statsToggle: React.ReactNode;
 }) {
   const { t, rich } = useI18n();
   const showResult = phase === "result" && feedback;
@@ -992,7 +1015,10 @@ function PracticeView({
                 <div className="flex flex-col gap-10">
                 {upsell}
                 <div className="flex flex-col gap-4 border-t border-line pt-8 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-sm text-ink-500">{savedLabel}</p>
+                  <div className="flex flex-col items-start gap-1">
+                    <p className="text-sm text-ink-500">{savedLabel}</p>
+                    {statsToggle}
+                  </div>
                   <div className="flex flex-col gap-3 sm:flex-row">
                     <button type="button" onClick={onRetry} className={btnSecondary}>
                       {t.practice.result.tryAgain}

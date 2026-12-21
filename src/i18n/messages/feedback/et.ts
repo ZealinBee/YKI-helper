@@ -31,6 +31,13 @@ const et: typeof en = {
     getPro: "Hangi Pro",
     fromPrice: "Alates {price} € kuus.",
   },
+  statsToggle: {
+    exclude: "Ära arvesta statistikas",
+    include: "Arvesta statistikas",
+    excludedNote: "Seda vastust sinu statistikas ei arvestata.",
+    excludedBadge: "Statistikast väljas",
+    error: "Muudatust ei õnnestunud salvestada. Kontrolli ühendust ja proovi uuesti.",
+  },
   history: {
     eyebrow: "Ajalugu",
     title: "Sinu harjutused",

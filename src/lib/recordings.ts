@@ -35,6 +35,8 @@ export interface SavedRecording {
   durationSeconds: number;
   /** Epoch milliseconds when the session was saved. */
   createdAt: number;
+  /** The learner chose to leave this session out of their statistics. */
+  excludeFromStats?: boolean;
   /**
    * Local copies only: the user id of the account this session is saved to.
    * Unset means it exists only in this browser and still needs uploading
@@ -159,8 +161,18 @@ function newestFirst(a: SessionSummary, b: SessionSummary) {
 
 // Save a session's text to the account. The audio deliberately stays local.
 async function uploadRecording(recording: SavedRecording): Promise<void> {
-  const { id, taskId, taskTitle, taskCategory, taskPrompt, transcript, feedback, durationSeconds, createdAt } =
-    recording;
+  const {
+    id,
+    taskId,
+    taskTitle,
+    taskCategory,
+    taskPrompt,
+    transcript,
+    feedback,
+    durationSeconds,
+    createdAt,
+    excludeFromStats,
+  } = recording;
   const res = await fetch(API, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -174,6 +186,7 @@ async function uploadRecording(recording: SavedRecording): Promise<void> {
       feedback,
       durationSeconds,
       createdAt,
+      excludeFromStats: excludeFromStats === true,
     }),
   });
   if (!res.ok) throw await apiError(res);
@@ -301,6 +314,41 @@ export async function loadSession(
   if (local && visibleTo(userId)(local)) return local;
   if (!userId || summary.syncedTo !== userId) return undefined;
   return summary;
+}
+
+/** Sessions the learner hasn't left out of their statistics. */
+export function countedInStats<T extends { excludeFromStats?: boolean }>(sessions: T[]): T[] {
+  return sessions.filter((s) => !s.excludeFromStats);
+}
+
+/**
+ * Leave a session out of the learner's statistics, or put it back. Updates
+ * the account copy when the session is saved there, and this browser's copy
+ * (a local-only session carries the choice along when it's uploaded).
+ */
+export async function setExcludedFromStats(
+  id: string,
+  userId: string | null,
+  excluded: boolean,
+): Promise<void> {
+  const local = await getRecording(id).catch(() => undefined);
+  const onAccount = Boolean(userId) && (!local || local.syncedTo === userId);
+  if (onAccount) {
+    const res = await fetch(`${API}/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ excludeFromStats: excluded }),
+    });
+    if (!res.ok) throw await apiError(res);
+  }
+  if (local) {
+    await saveRecording({ ...local, excludeFromStats: excluded }).catch((err) => {
+      // The account copy is what counts once it's there.
+      if (!onAccount) throw err;
+    });
+  } else if (!onAccount) {
+    throw new Error("Session not found.");
+  }
 }
 
 /** Delete a session from the account (when it's saved there) and this browser. */
