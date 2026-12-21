@@ -24,6 +24,8 @@ export interface StatSession {
   feedback: Feedback;
   durationSeconds: number;
   createdAt: number;
+  /** The learner left this answer out of their statistics. */
+  excludeFromStats?: boolean;
 }
 
 export const CRITERIA_KEYS = ["fluency", "vocabulary", "grammar", "task"] as const;
@@ -483,6 +485,11 @@ const DAYPARTS: { key: Daypart; hours: string; from: number; to: number }[] = [
   { key: "night", hours: "22–5", from: 22, to: 29 },
 ];
 
+/**
+ * Practice activity. Every session counts as practice (streaks, calendar,
+ * time of day); level averages by weekday and daypart skip the ones the
+ * learner left out of their statistics.
+ */
 export function computeActivity(sessions: StatSession[], now: number): Activity {
   const today = dayNumber(now);
   const perDay = new Map<number, number>();
@@ -494,9 +501,10 @@ export function computeActivity(sessions: StatSession[], now: number): Activity 
     const day = dayNumber(s.createdAt);
     const level = clampLevel(s.feedback.level);
     perDay.set(day, (perDay.get(day) ?? 0) + 1);
-    weekdayLevels[weekdayOfDay(day)].push(level);
     const hour = hourOf(s.createdAt);
     hourCounts[hour]++;
+    if (s.excludeFromStats) continue;
+    weekdayLevels[weekdayOfDay(day)].push(level);
     const h = hour < 5 ? hour + 24 : hour;
     daypartLevels[DAYPARTS.findIndex((p) => h >= p.from && h < p.to)].push(level);
   }

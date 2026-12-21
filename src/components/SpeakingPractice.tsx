@@ -442,8 +442,10 @@ export default function SpeakingPractice({
                 key={savedAnswer.id}
                 excluded={savedAnswer.excluded}
                 onChange={async (excluded) => {
-                  await setExcludedFromStats(savedAnswer.id, userId, excluded);
-                  setSavedAnswer({ id: savedAnswer.id, excluded });
+                  const id = savedAnswer.id;
+                  await setExcludedFromStats(id, userId, excluded);
+                  // A newer answer may have replaced this one while the change saved.
+                  setSavedAnswer((s) => (s?.id === id ? { id, excluded } : s));
                   setSavedVersion((v) => v + 1);
                 }}
               />

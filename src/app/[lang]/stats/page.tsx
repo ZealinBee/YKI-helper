@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
-import { and, desc, eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { practiceSession } from "@/db/schema";
 import StatsView from "@/components/stats/StatsView";
@@ -38,7 +38,7 @@ function parseRange(value: string | string[] | undefined): (typeof RANGES)[numbe
   return RANGES.find((r) => r.key === v) ?? RANGES[0];
 }
 
-/** The learner's sessions, minus the ones they chose to leave out of their statistics. */
+/** All the learner's sessions, including the ones left out of their statistics. */
 async function loadSessions(userId: string): Promise<StatSession[]> {
   return db
     .select({
@@ -50,18 +50,33 @@ async function loadSessions(userId: string): Promise<StatSession[]> {
       feedback: practiceSession.feedback,
       durationSeconds: practiceSession.durationSeconds,
       createdAt: practiceSession.createdAt,
+      excludeFromStats: practiceSession.excludeFromStats,
     })
     .from(practiceSession)
-    .where(and(eq(practiceSession.userId, userId), eq(practiceSession.excludeFromStats, false)))
+    .where(eq(practiceSession.userId, userId))
     .orderBy(desc(practiceSession.createdAt));
 }
 
-/** Stats for the selected range; activity (streaks, calendar) always uses all sessions. */
+function counted(sessions: StatSession[]): StatSession[] {
+  return sessions.filter((s) => !s.excludeFromStats);
+}
+
+/**
+ * Stats for the selected range, from the sessions the learner counts. Activity
+ * (streaks, calendar) always uses all sessions: an answer left out of the
+ * statistics was still practice.
+ */
 async function buildReport(userId: string, days: number | null) {
   const all = await loadSessions(userId);
   const now = Date.now();
   const inRange = days === null ? all : all.filter((s) => s.createdAt >= now - days * 86_400_000);
-  return { all, stats: computeStats(inRange), activity: computeActivity(all, now) };
+  const countedInRange = counted(inRange);
+  return {
+    all,
+    stats: computeStats(countedInRange),
+    activity: computeActivity(all, now),
+    allExcluded: inRange.length > 0 && countedInRange.length === 0,
+  };
 }
 
 export default async function StatsPage({ params, searchParams }: PageProps<"/[lang]/stats">) {
@@ -77,12 +92,14 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[l
   const pro = billingEnabled ? await isPro(userId) : true;
   if (!pro) {
     // Free plan: a preview built from their own answers sells this page.
+    // The count is of saved sessions; the preview uses only the counted ones.
     const sessions = await loadSessions(userId);
-    const preview = sessions.length >= TEASER_MIN_SESSIONS ? computeStats(sessions) : null;
+    const included = counted(sessions);
+    const preview = included.length >= TEASER_MIN_SESSIONS ? computeStats(included) : null;
     return <Locked i18n={i18n} signedIn sessionCount={sessions.length} preview={preview} />;
   }
 
-  const { all, stats, activity } = await buildReport(userId, range.days);
+  const { all, stats, activity, allExcluded } = await buildReport(userId, range.days);
 
   return (
     <main className={`${container} flex-1 pt-16 pb-24 sm:pt-24`}>
@@ -104,6 +121,7 @@ export default async function StatsPage({ params, searchParams }: PageProps<"/[l
           activity={activity}
           rangeDays={range.days}
           hasAny={all.length > 0}
+          allExcluded={allExcluded}
         />
       </div>
     </main>

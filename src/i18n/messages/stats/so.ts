@@ -69,6 +69,7 @@ const so: typeof en = {
       one: "Ma jiraan jawaabo {n}-dii maalin ee u dambeysay. Dooro muddo dheer ama samee hawl.",
       other: "Ma jiraan jawaabo {n}-kii maalmood ee u dambeeyay. Dooro muddo dheer ama samee hawl.",
     },
+    excluded: "Midna jawaabahaaga muddadan laguma darin tirakoobkaaga. Taariikhda ayaad mar kale kaga dari kartaa.",
   },
   overview: {
     label: "Guudmar",

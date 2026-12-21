@@ -69,6 +69,7 @@ const fi: typeof en = {
       one: "Viimeisen {n} päivän aikana ei ole vastauksia. Valitse pidempi aika tai tee tehtävä.",
       other: "Viimeisen {n} päivän aikana ei ole vastauksia. Valitse pidempi aika tai tee tehtävä.",
     },
+    excluded: "Yhtäkään vastaustasi tältä ajalta ei lasketa tilastoihin. Voit laskea ne taas mukaan historiassa.",
   },
   overview: {
     label: "Yhteenveto",

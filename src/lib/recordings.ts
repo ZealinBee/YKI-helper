@@ -109,6 +109,35 @@ export function getRecording(id: string): Promise<SavedRecording | undefined> {
   );
 }
 
+/**
+ * Read, change and write back one session in a single transaction, so two
+ * updates racing each other (an upload marking it synced, the learner
+ * toggling a setting) can't overwrite one another. `change` returns null to
+ * leave the record as it is. Resolves with the stored record, or undefined
+ * if there is none.
+ */
+async function updateRecording(
+  id: string,
+  change: (record: SavedRecording) => SavedRecording | null,
+): Promise<SavedRecording | undefined> {
+  const db = await openDb();
+  return new Promise<SavedRecording | undefined>((resolve, reject) => {
+    const tx = db.transaction(STORE, "readwrite");
+    const store = tx.objectStore(STORE);
+    let result: SavedRecording | undefined;
+    const request = store.get(id);
+    request.onsuccess = () => {
+      const current = request.result as SavedRecording | undefined;
+      if (!current) return;
+      const next = change(current);
+      result = next ?? current;
+      if (next) store.put(next);
+    };
+    tx.onerror = () => reject(tx.error ?? request.error);
+    tx.oncomplete = () => resolve(result);
+  });
+}
+
 export function deleteRecording(id: string): Promise<void> {
   return withStore("readwrite", (store) => store.delete(id)).then(
     () => undefined,
@@ -192,9 +221,18 @@ async function uploadRecording(recording: SavedRecording): Promise<void> {
   if (!res.ok) throw await apiError(res);
 }
 
-async function markSynced(id: string, userId: string) {
-  const record = await getRecording(id);
-  if (record && !record.syncedTo) await saveRecording({ ...record, syncedTo: userId });
+/** Mark a local session as saved to the account; resolves with the stored record. */
+function markSynced(id: string, userId: string): Promise<SavedRecording | undefined> {
+  return updateRecording(id, (record) => (record.syncedTo ? null : { ...record, syncedTo: userId }));
+}
+
+async function patchExcludedFromStats(id: string, excluded: boolean): Promise<void> {
+  const res = await fetch(`${API}/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ excludeFromStats: excluded }),
+  });
+  if (!res.ok) throw await apiError(res);
 }
 
 /** Upload one unsynced local session to the account; true on success. */
@@ -203,7 +241,13 @@ async function uploadLocal(id: string, userId: string): Promise<boolean> {
     const record = await getRecording(id);
     if (!record) return false;
     await uploadRecording(record);
-    await markSynced(id, userId);
+    const stored = await markSynced(id, userId);
+    // The learner changed whether it counts while the upload ran. That change
+    // went only to this browser (the session wasn't on the account yet), so
+    // the upload may have carried the old choice.
+    if (stored && Boolean(stored.excludeFromStats) !== Boolean(record.excludeFromStats)) {
+      await patchExcludedFromStats(id, Boolean(stored.excludeFromStats));
+    }
     return true;
   } catch (err) {
     console.error("Uploading a saved session failed", err);
@@ -286,10 +330,28 @@ export async function listSessions(userId: string | null): Promise<SessionSummar
     return local.filter(visibleTo(userId));
   }
 
-  const remoteIds = new Set(remote.map((s) => s.id));
+  const remoteById = new Map(remote.map((s) => [s.id, s]));
   const merged: SessionSummary[] = [...remote];
   for (const r of local) {
-    if (remoteIds.has(r.id)) continue;
+    const server = remoteById.get(r.id);
+    if (server) {
+      if (r.syncedTo === userId) {
+        // The account copy is the source of truth; it may have been changed
+        // on another device.
+        const excluded = Boolean(server.excludeFromStats);
+        if (Boolean(r.excludeFromStats) !== excluded) {
+          await updateRecording(r.id, (rec) => ({ ...rec, excludeFromStats: excluded })).catch(() => {});
+        }
+      } else if (!r.syncedTo) {
+        // Saved to the account by an upload whose response never arrived.
+        // Upload again: the server applies this browser's settings to the
+        // saved copy, and the local copy is marked synced.
+        if (await uploadLocal(r.id, userId)) {
+          server.excludeFromStats = Boolean(r.excludeFromStats);
+        }
+      }
+      continue;
+    }
     if (r.syncedTo === userId) {
       // Deleted on another device.
       await deleteRecording(r.id).catch(() => {});
@@ -311,7 +373,13 @@ export async function loadSession(
   userId: string | null,
 ): Promise<SessionDetail | undefined> {
   const local = await getRecording(summary.id).catch(() => undefined);
-  if (local && visibleTo(userId)(local)) return local;
+  if (local && visibleTo(userId)(local)) {
+    // For a session on the account, the account's copy decides whether it
+    // counts in the statistics (it may have been changed on another device).
+    return userId && summary.syncedTo === userId && local.syncedTo === userId
+      ? { ...local, excludeFromStats: summary.excludeFromStats }
+      : local;
+  }
   if (!userId || summary.syncedTo !== userId) return undefined;
   return summary;
 }
@@ -333,19 +401,19 @@ export async function setExcludedFromStats(
 ): Promise<void> {
   const local = await getRecording(id).catch(() => undefined);
   const onAccount = Boolean(userId) && (!local || local.syncedTo === userId);
-  if (onAccount) {
-    const res = await fetch(`${API}/${encodeURIComponent(id)}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ excludeFromStats: excluded }),
-    });
-    if (!res.ok) throw await apiError(res);
-  }
+  if (onAccount) await patchExcludedFromStats(id, excluded);
   if (local) {
-    await saveRecording({ ...local, excludeFromStats: excluded }).catch((err) => {
+    let stored: SavedRecording | undefined;
+    try {
+      stored = await updateRecording(id, (record) => ({ ...record, excludeFromStats: excluded }));
+    } catch (err) {
       // The account copy is what counts once it's there.
       if (!onAccount) throw err;
-    });
+    }
+    // An upload finished in the meantime and may have carried the old choice.
+    if (!onAccount && userId && stored?.syncedTo === userId) {
+      await patchExcludedFromStats(id, excluded);
+    }
   } else if (!onAccount) {
     throw new Error("Session not found.");
   }

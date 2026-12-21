@@ -126,12 +126,15 @@ export default function StatsView({
   activity,
   rangeDays,
   hasAny,
+  allExcluded = false,
 }: {
   stats: Stats | null;
   activity: Activity;
   /** Days in the selected range; null for all time. */
   rangeDays: number | null;
   hasAny: boolean;
+  /** The range has sessions, but the learner left all of them out of their statistics. */
+  allExcluded?: boolean;
 }) {
   const f = useFormat();
   const { t, plural } = f;
@@ -151,7 +154,7 @@ export default function StatsView({
     <div className="flex flex-col gap-20">
       {stats ? <Report stats={stats} f={f} /> : (
         <p className="border-y border-line py-12 text-center text-ink-500">
-          {plural(t.stats.empty.range, rangeDays ?? 0)}
+          {allExcluded ? t.stats.empty.excluded : plural(t.stats.empty.range, rangeDays ?? 0)}
         </p>
       )}
       <ActivitySection activity={activity} f={f} />

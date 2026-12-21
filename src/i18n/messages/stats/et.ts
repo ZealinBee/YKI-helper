@@ -69,6 +69,7 @@ const et: typeof en = {
       one: "Viimase {n} päeva jooksul vastuseid pole. Vali pikem ajavahemik või tee üks ülesanne.",
       other: "Viimase {n} päeva jooksul vastuseid pole. Vali pikem ajavahemik või tee üks ülesanne.",
     },
+    excluded: "Ühtegi selle perioodi vastust sinu statistikas ei arvestata. Ajaloos saad need uuesti arvesse võtta.",
   },
   overview: {
     label: "Ülevaade",

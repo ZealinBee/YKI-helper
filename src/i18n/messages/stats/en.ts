@@ -76,6 +76,8 @@ const en = {
       one: "No sessions in the last {n} day. Pick a longer range or practise a task.",
       other: "No sessions in the last {n} days. Pick a longer range or practise a task.",
     }),
+    /** Every answer in the selected range is left out of the statistics. */
+    excluded: "None of your answers in this period count towards your statistics. You can include them again from your history.",
   },
   overview: {
     label: "Overview",

@@ -113,7 +113,16 @@ export async function POST(request: Request) {
     .from(practiceSession)
     .where(eq(practiceSession.id, id));
   if (existing) {
-    return existing.userId === uid ? Response.json({ ok: true }) : error("Conflict.", 409);
+    if (existing.userId !== uid) return error("Conflict.", 409);
+    // A retry after a lost response: the learner may have changed whether
+    // this session counts in the meantime, so apply this upload's choice.
+    if (typeof meta.excludeFromStats === "boolean") {
+      await db
+        .update(practiceSession)
+        .set({ excludeFromStats: meta.excludeFromStats })
+        .where(eq(practiceSession.id, id));
+    }
+    return Response.json({ ok: true });
   }
 
   const [{ total }] = await db

@@ -63,6 +63,7 @@ const vi: typeof en = {
     body: "Hoàn thành một bài nói khi đã đăng nhập, thống kê của bạn sẽ bắt đầu ở đây.",
     cta: "Bắt đầu luyện tập",
     range: { other: "Không có câu trả lời nào trong {n} ngày qua. Hãy chọn khoảng thời gian dài hơn hoặc làm một bài." },
+    excluded: "Không câu trả lời nào trong khoảng thời gian này được tính vào thống kê. Bạn có thể tính lại chúng trong lịch sử.",
   },
   overview: {
     label: "Tổng quan",
