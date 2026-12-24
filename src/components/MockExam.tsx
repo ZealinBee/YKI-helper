@@ -14,6 +14,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import ExamFormat from "@/components/ExamFormat";
 import FeedbackView, { CriteriaRow, LevelScale } from "@/components/FeedbackView";
+import NotesField from "@/components/NotesField";
 import { btnDanger, btnPrimary, btnSecondary, btnSmall, linkQuiet } from "@/components/ui";
 import { useI18n, type ClientI18n } from "@/i18n/client";
 import { useSession } from "@/lib/auth-client";
@@ -481,10 +482,19 @@ function ExamTask({
               ))}
             </ol>
           )}
+          <ExamNotes recording={recording} />
         </article>
       </div>
     </div>
   );
+}
+
+// Notes for the current task only: the article is keyed by task, so each one
+// starts blank. Notes saved in practice are neither shown nor overwritten, as
+// the exam should be taken without prepared material.
+function ExamNotes({ recording }: { recording: boolean }) {
+  const [text, setText] = useState("");
+  return <NotesField value={text} onChange={setText} speaking={recording} />;
 }
 
 // One segment per task, grouped by part.
